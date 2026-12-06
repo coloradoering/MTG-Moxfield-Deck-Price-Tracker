@@ -36,15 +36,14 @@ async function withDb(fn) {
   }
 }
 
-/** Snapshots may predate the `vendor` field; those were scraped as Card Kingdom. */
-const LEGACY_VENDOR = 'cardkingdom';
+/** Untagged legacy prices are displayed as TCGplayer for chart continuity. */
+const LEGACY_VENDOR = 'tcgplayer';
 
 /**
  * Reduce a snapshot to one vendor's totals.
  *
  * Newer snapshots carry a `vendors` map with every storefront's total. Older
- * ones only have `prices`, taken from the deck page's displayed total, which was
- * whatever storefront the browser had selected — in practice Card Kingdom.
+ * ones only have `prices` and no reliable vendor label.
  */
 function pricesForVendor(snapshot, vendor) {
   if (snapshot.vendors) {
@@ -69,6 +68,20 @@ function pricesForVendor(snapshot, vendor) {
 async function currentUser(db) {
   const pref = await db.collection('settings').findOne({ _id: 'prefs' });
   return pref?.moxfieldUser || DEFAULT_USER || null;
+}
+
+async function historyFilterForUser(db, user) {
+  if (!user) return {};
+
+  // Pre-user snapshots belong to the first account recorded in this database.
+  const firstTagged = await db.collection('price_logs').findOne(
+    { user: { $exists: true, $ne: null } },
+    { projection: { user: 1 }, sort: { date: 1 } }
+  );
+  if (!firstTagged || firstTagged.user === user) {
+    return { $or: [{ user }, { user: { $exists: false } }] };
+  }
+  return { user };
 }
 
 // ---------------------------------------------------------------- tracking user
@@ -180,18 +193,16 @@ app.get('/api/history', async (req, res) => {
     // Snapshots are per-user. Without this filter every tracked user's history is
     // merged into one chart, and decks owned by two people blend into a single line.
     const tracked = req.query.user || (await withDb(currentUser));
-    const history = await withDb((db) =>
-      db
-        .collection('price_logs')
-        .find(tracked ? { user: tracked } : {})
-        .sort({ date: 1 })
-        .toArray()
-    );
+    const history = await withDb(async (db) => {
+      const filter = await historyFilterForUser(db, tracked);
+      return db.collection('price_logs').find(filter).sort({ date: 1 }).toArray();
+    });
     res.json(
       history.map((snap) => ({
         date: snap.date,
         user: snap.user,
         vendor,
+        legacyPriceAttribution: !snap.vendors && !snap.vendor ? LEGACY_VENDOR : null,
         prices: pricesForVendor(snap, vendor),
         images: snap.images || {},
       }))
@@ -205,14 +216,17 @@ app.get('/api/latest', async (req, res) => {
   try {
     const vendor = api.resolveVendor(req.query.vendor);
     const tracked = req.query.user || (await withDb(currentUser));
-    const latest = await withDb((db) =>
-      db.collection('price_logs').findOne(tracked ? { user: tracked } : {}, { sort: { date: -1 } })
-    );
+    const latest = await withDb(async (db) => {
+      const filter = await historyFilterForUser(db, tracked);
+      return db.collection('price_logs').findOne(filter, { sort: { date: -1 } });
+    });
     if (!latest) return res.json(null);
     res.json({
       date: latest.date,
       user: latest.user,
       vendor,
+      legacyPriceAttribution:
+        !latest.vendors && !latest.vendor ? LEGACY_VENDOR : null,
       prices: pricesForVendor(latest, vendor),
       images: latest.images || {},
     });
@@ -243,9 +257,8 @@ app.get('/api/decks', async (req, res) => {
       for (const u of users) {
         all.push(...(await registry.listDecks(db, u)));
       }
-      const snap = await db
-        .collection('price_logs')
-        .findOne(tracked ? { user: tracked } : {}, { sort: { date: -1 } });
+      const filter = await historyFilterForUser(db, tracked);
+      const snap = await db.collection('price_logs').findOne(filter, { sort: { date: -1 } });
 
       // The registry is populated by the scraper. If someone upgrades the code
       // without re-scraping it is empty, and the dashboard would show nothing at
@@ -286,6 +299,51 @@ app.get('/api/decks', async (req, res) => {
   }
 });
 
+app.get('/api/card-history/:deckName', async (req, res) => {
+  try {
+    const deckName = req.params.deckName;
+    const vendor = api.resolveVendor(req.query.vendor);
+    const history = await withDb(async (db) => {
+      const user = req.query.user || (await currentUser(db));
+      const filter = await historyFilterForUser(db, user);
+      const snapshots = await db
+        .collection('card_prices')
+        .find(filter)
+        .sort({ date: 1 })
+        .toArray();
+
+      return snapshots
+        .filter((snapshot) => snapshot.decks && snapshot.decks[deckName])
+        .map((snapshot) => ({
+          date: snapshot.date,
+          cards: Object.fromEntries(
+            Object.entries(snapshot.decks[deckName]).map(([id, card]) => {
+              const vendorPrices = card.vendors?.[vendor];
+              const legacyPrice = vendor === api.DEFAULT_VENDOR
+                ? Number.parseFloat(card.usd ?? card.unitPrice)
+                : null;
+              const unitPrice = vendorPrices?.unitPrice ?? legacyPrice;
+              const quantity = Number(card.quantity) || 1;
+              const lineTotal = vendorPrices?.lineTotal
+                ?? (Number.isFinite(unitPrice) ? unitPrice * quantity : null);
+
+              return [id, {
+                ...card,
+                quantity,
+                unitPrice: Number.isFinite(unitPrice) ? unitPrice : null,
+                lineTotal: Number.isFinite(lineTotal) ? lineTotal : null,
+              }];
+            })
+          ),
+        }));
+    });
+
+    res.json(history);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // ---------------------------------------------------------------- scrape / scrub
 
 let scrapeRunning = false;
@@ -296,13 +354,8 @@ app.post('/api/scrape', async (req, res) => {
   scrapeRunning = true;
   scrapeProgress = 'starting';
   try {
-    // Refuse up front rather than letting the scraper fail obscurely inside a
-    // page. This only checks; starting Chrome is the user's job (see chrome.js).
-    scrapeProgress = 'checking browser';
-    const status = await chrome.checkChrome();
-    if (!status.up) {
-      throw new Error(status.message);
-    }
+    scrapeProgress = 'starting Chrome if needed';
+    await chrome.ensureChrome();
 
     const result = await runScrape((msg) => {
       scrapeProgress = msg;

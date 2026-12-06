@@ -105,59 +105,58 @@
             gap: 16px;
         }
         .deck-card {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
             background: #131c2e;
             padding: 12px;
             border-radius: 10px;
             border: 1px solid #1e293b;
+            border-left: 3px solid var(--deck-color);
             cursor: pointer;
             transition: all 0.15s;
-            position: relative;
-            overflow: visible;
+            overflow: hidden;
         }
         .deck-card:hover { border-color: #334155; background: #172236; }
         .deck-card.hidden-deck { opacity: 0.35; }
-        .deck-card::before {
-            content: '';
-            position: absolute;
-            left: 0; top: 0; bottom: 0;
-            width: 3px;
-            background: var(--deck-color);
-            z-index: 5;
+
+        .deck-delete {
+            align-self: flex-end;
+            background: #7f1d1d;
+            color: #fff;
+            border: none;
+            width: 24px;
+            height: 24px;
+            margin-bottom: 6px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            opacity: 0;
+            transition: opacity 0.15s;
         }
+        .deck-card:hover .deck-delete { opacity: 1; }
+        .deck-delete:hover { background: #b91c1c; }
 
         .deck-image-row {
-    position: relative;
-    margin-bottom: 10px;
-    width: 100%;
-    padding-bottom: 100%;
-}
-.deck-image-row img {
-    position: absolute;
-    top: 4%;
-    left: 15%;
-    width: 60%;
-    aspect-ratio: 488 / 680;
-    object-fit: contain;
-    border-radius: 6px;
-    background: #0b1220;
-    transition: transform 0.2s, z-index 0s;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-    z-index: 1;
-}
-.deck-image-row img:nth-child(2) {
-    left: 25%;
-    top: 12%;
-    z-index: 0;
-}
-.deck-image-row img:nth-child(3) {
-    left: 35%;
-    top: 20%;
-    z-index: -1;
-}
-.deck-image-row img:hover {
-    z-index: 10;
-    transform: scale(1.35);
-}
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            width: 100%;
+            min-height: 200px;
+        }
+        .deck-image-row img {
+            flex: 0 1 50%;
+            min-width: 0;
+            width: 100%;
+            max-height: 190px;
+            aspect-ratio: 488 / 680;
+            object-fit: contain;
+            border-radius: 6px;
+            background: #0b1220;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
 
 .deck-name {
     font-size: 1rem;
@@ -169,8 +168,15 @@
         .deck-change { font-size: 0.8rem; margin-top: 4px; }
         .deck-change.positive { color: #10b981; }
         .deck-change.negative { color: #f43f5e; }
-        .preview-btn {
-            margin-top: 10px;
+        .deck-action-row {
+            display: flex;
+            gap: 8px;
+            margin-top: auto;
+            padding-top: 10px;
+        }
+        .preview-btn,
+        .card-prices-btn {
+            flex: 1;
             background: #1e293b;
             color: #94a3b8;
             border: 1px solid #334155;
@@ -179,9 +185,10 @@
             cursor: pointer;
             font-size: 0.75rem;
             transition: all 0.15s;
-            width: 100%;
+            min-width: 0;
         }
-        .preview-btn:hover { background: #334155; color: #e2e8f0; border-color: #475569; }
+        .preview-btn:hover,
+        .card-prices-btn:hover { background: #334155; color: #e2e8f0; border-color: #475569; }
 
         /* Modal */
         .modal-overlay {
@@ -256,6 +263,26 @@
         }
         .modal-footer a { color: #38bdf8; text-decoration: none; }
         .modal-footer a:hover { text-decoration: underline; }
+        .card-price-box { max-width: 1000px; }
+        .card-price-body { flex: 1; overflow: auto; padding: 0 20px 20px; }
+        .card-price-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .card-price-table th {
+            position: sticky;
+            top: 0;
+            background: #131c2e;
+            color: #64748b;
+            text-align: left;
+            padding: 10px 8px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            border-bottom: 1px solid #1e293b;
+        }
+        .card-price-table td { padding: 8px; border-bottom: 1px solid #1a2538; }
+        .card-price-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .card-price-table .up { color: #10b981; }
+        .card-price-table .down { color: #f43f5e; }
+        .card-price-table .flat { color: #64748b; }
+        .card-price-empty { color: #94a3b8; padding: 24px 8px !important; text-align: center; }
     </style>
 </head>
 <body>
@@ -279,7 +306,7 @@
             <label for="usernameInput">Moxfield username</label>
             <input type="text" id="usernameInput" placeholder="e.g. CorbanMonoxide" autocomplete="off" spellcheck="false">
             <button class="btn primary" id="trackBtn" onclick="searchUser()">Search</button>
-            <button class="btn ghost" id="scrapeBtn" onclick="runScrape()" title="Check for Chrome, start it if needed, then re-price the tracked decks">↻ Refresh prices</button>
+            <button class="btn ghost" id="scrapeBtn" onclick="runScrape()" title="Starts Chrome if needed, then re-prices the tracked decks">↻ Refresh prices</button>
             <span class="track-status" id="trackStatus"></span>
         </div>
 
@@ -316,11 +343,37 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="cardPriceModal" onclick="if(event.target===this) closeCardPrices()">
+        <div class="modal-box card-price-box">
+            <div class="modal-header">
+                <div class="modal-title" id="cardPriceTitle">Card Prices</div>
+                <button class="modal-close" onclick="closeCardPrices()">✕</button>
+            </div>
+            <div class="card-price-body">
+                <table class="card-price-table">
+                    <thead>
+                        <tr>
+                            <th>Card</th>
+                            <th>Board</th>
+                            <th>Finish</th>
+                            <th class="num">Qty</th>
+                            <th class="num">Unit</th>
+                            <th class="num">Total</th>
+                            <th class="num">Δ Since Last</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cardPriceBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <script>
         let chart = null;
         let allHistory = [];
         let allDecks = [];
         let hiddenDecks = new Set();
+        let deckColors = new Map();
         let vendors = [];
         let vendor = localStorage.getItem('vendor') || 'tcgplayer';
 
@@ -482,6 +535,7 @@
                 allHistory = await historyRes.json();
                 const deckBody = await decksRes.json();
                 allDecks = Array.isArray(deckBody) ? deckBody : deckBody.decks || [];
+                assignDeckColors();
                 const deckSource = deckBody.source || 'registry';
 
                 if (allHistory.length === 0) {
@@ -496,6 +550,12 @@
                 let note = `Last updated: ${latest.date} — priced via ${label}`;
                 if (deckSource === 'price_logs') {
                     note += ' · deck list from last snapshot (run the scraper to build the registry)';
+                }
+                const legacyCount = allHistory.filter(
+                    (snapshot) => snapshot.legacyPriceAttribution === 'tcgplayer'
+                ).length;
+                if (legacyCount > 0) {
+                    note += ` · ${legacyCount} legacy snapshots are displayed as TCGplayer; original pricing source may differ`;
                 }
                 document.getElementById('lastUpdated').textContent = note;
 
@@ -545,6 +605,23 @@
             `;
         }
 
+        function assignDeckColors() {
+            const names = new Set(allDecks.map((deck) => deck.name));
+            for (const snapshot of allHistory) {
+                for (const name of Object.keys(snapshot.prices || {})) names.add(name);
+            }
+
+            const orderedNames = [...names].sort((a, b) => a.localeCompare(b));
+            const colorCount = Math.max(orderedNames.length, 1);
+            deckColors = new Map(orderedNames.map((name, index) => {
+                const hue = Math.round((index * 360) / colorCount);
+                return [name, {
+                    line: `hsl(${hue}, 72%, 56%)`,
+                    fill: `hsla(${hue}, 72%, 56%, 0.12)`,
+                }];
+            }));
+        }
+
         function renderDeckCards(latest, previous) {
             const sorted = Object.entries(latest.prices)
                 .filter(([, v]) => v > 0)
@@ -555,14 +632,17 @@
 
             for (const [name, price] of sorted) {
                 const deckInfo = allDecks.find(d => d.name === name);
-                const color = deckInfo ? deckInfo.color : '#94a3b8';
+                const color = deckColors.get(name)?.line || '#94a3b8';
                 const deckUrl = deckInfo ? deckInfo.url : null;
                 const isHidden = hiddenDecks.has(name);
 
                 const card = document.createElement('div');
                 card.className = 'deck-card' + (isHidden ? ' hidden-deck' : '');
                 card.style.setProperty('--deck-color', color);
-                card.addEventListener('click', () => toggleDeck(name));
+                card.addEventListener('click', (e) => {
+                    if (e.target.closest('.deck-action-row')) return;
+                    toggleDeck(name);
+                });
 
                 if (deckInfo && deckInfo.image) {
                     const images = Array.isArray(deckInfo.image) ? deckInfo.image : [deckInfo.image];
@@ -600,16 +680,29 @@
                     card.appendChild(changeDiv);
                 }
 
+                const actionRow = document.createElement('div');
+                actionRow.className = 'deck-action-row';
+
                 if (deckUrl) {
                     const previewBtn = document.createElement('button');
                     previewBtn.className = 'preview-btn';
-                    previewBtn.textContent = '🔍 Preview Deck';
+                    previewBtn.textContent = '🔍 Preview';
                     previewBtn.addEventListener('click', (e) => {
                         e.stopPropagation();
                         openPreview(name, deckUrl);
                     });
-                    card.appendChild(previewBtn);
+                    actionRow.appendChild(previewBtn);
                 }
+
+                const cardPricesBtn = document.createElement('button');
+                cardPricesBtn.className = 'card-prices-btn';
+                cardPricesBtn.textContent = '📊 Card Prices';
+                cardPricesBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openCardPrices(name);
+                });
+                actionRow.appendChild(cardPricesBtn);
+                card.appendChild(actionRow);
 
                 grid.appendChild(card);
             }
@@ -655,8 +748,95 @@
             document.getElementById('previewModal').classList.remove('active');
         }
 
+        async function openCardPrices(deckName) {
+            const modal = document.getElementById('cardPriceModal');
+            const body = document.getElementById('cardPriceBody');
+            const label = vendors.find((v) => v.key === vendor)?.label || vendor;
+            document.getElementById('cardPriceTitle').textContent = `${deckName} — Card Prices (${label})`;
+            body.innerHTML = '<tr><td class="card-price-empty" colspan="7">Loading card history...</td></tr>';
+            modal.classList.add('active');
+
+            try {
+                const params = new URLSearchParams({ vendor });
+                const res = await fetch(
+                    `/api/card-history/${encodeURIComponent(deckName)}?${params.toString()}`
+                );
+                const history = await res.json();
+                if (!res.ok) throw new Error(history.error || 'Could not load card history');
+                renderCardPrices(history);
+            } catch (err) {
+                body.innerHTML = '';
+                const row = body.insertRow();
+                const cell = row.insertCell();
+                cell.colSpan = 7;
+                cell.className = 'card-price-empty';
+                cell.textContent = err.message;
+            }
+        }
+
+        function renderCardPrices(history) {
+            const body = document.getElementById('cardPriceBody');
+            body.innerHTML = '';
+            if (!history.length) {
+                const row = body.insertRow();
+                const cell = row.insertCell();
+                cell.colSpan = 7;
+                cell.className = 'card-price-empty';
+                cell.textContent = 'No card-price snapshots yet. Run Refresh prices to start card history.';
+                return;
+            }
+
+            const latest = history[history.length - 1];
+            const previous = history.length > 1 ? history[history.length - 2] : null;
+            const cards = Object.entries(latest.cards || {})
+                .sort((a, b) => (b[1].lineTotal || 0) - (a[1].lineTotal || 0));
+
+            if (!cards.length) {
+                const row = body.insertRow();
+                const cell = row.insertCell();
+                cell.colSpan = 7;
+                cell.className = 'card-price-empty';
+                cell.textContent = 'No card-price data in the latest snapshot.';
+                return;
+            }
+
+            for (const [id, card] of cards) {
+                const oldTotal = previous?.cards?.[id]?.lineTotal;
+                const currentTotal = card.lineTotal ?? 0;
+                const delta = Number.isFinite(oldTotal) ? currentTotal - oldTotal : null;
+                const row = body.insertRow();
+                const values = [
+                    card.name || id,
+                    card.board || '—',
+                    card.finish || '—',
+                    card.quantity ?? 1,
+                    card.unitPrice == null ? '—' : `$${card.unitPrice.toFixed(2)}`,
+                    `$${currentTotal.toFixed(2)}`,
+                ];
+
+                for (let index = 0; index < values.length; index += 1) {
+                    const cell = row.insertCell();
+                    cell.textContent = values[index];
+                    if (index >= 3) cell.className = 'num';
+                }
+
+                const deltaCell = row.insertCell();
+                deltaCell.className = `num ${delta === null ? 'flat' : delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat'}`;
+                deltaCell.textContent = delta === null
+                    ? '—'
+                    : `${delta >= 0 ? '+' : ''}$${delta.toFixed(2)}`;
+            }
+        }
+
+        function closeCardPrices() {
+            document.getElementById('cardPriceModal').classList.remove('active');
+        }
+
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closePreview();
+            if (e.key === 'Escape') {
+                closePreview();
+                closeCardPrices();
+            }
         });
 
         function renderChart() {
@@ -673,23 +853,21 @@
             }
             const deckNames = [...nameSet];
 
-            const fallbackColors = [
-                '#f43f5e', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
-                '#ec4899', '#06b6d4', '#84cc16', '#eab308', '#6366f1',
-                '#14b8a6', '#f97316', '#a855f7', '#22c55e', '#e11d48',
-                '#0ea5e9'
-            ];
-
             const datasets = deckNames
                 .filter(name => !hiddenDecks.has(name))
-                .map((name, i) => {
-                    const info = allDecks.find(d => d.name === name);
-                    const color = info ? info.color : fallbackColors[i % fallbackColors.length];
+                .map((name) => {
+                    const colors = deckColors.get(name);
+                    const data = allHistory.map((snapshot) => {
+                        const price = snapshot.prices?.[name];
+                        return typeof price === 'number' && Number.isFinite(price) && price > 0
+                            ? price
+                            : null;
+                    });
                     return {
                         label: name,
-                        data: allHistory.map(h => h.prices[name] ?? null),
-                        borderColor: color,
-                        backgroundColor: color + '20',
+                        data,
+                        borderColor: colors?.line || '#94a3b8',
+                        backgroundColor: colors?.fill || 'rgba(148, 163, 184, 0.12)',
                         tension: 0.15,
                         spanGaps: true,
                         pointRadius: 2,
