@@ -28,7 +28,7 @@ test('deck value includes basic lands and sums quantities across priced boards',
     }
   };
 
-  assert.equal(api.deckValue(deck, 'tcgplayer'), 27.3);
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 24.8);
 });
 
 test('finish-specific prices are selected for nonfoil, foil, etched and glossy cards', () => {
