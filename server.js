@@ -77,6 +77,16 @@ function pricesForVendor(snapshot, vendor) {
   return snapVendor === vendor ? snapshot.prices || {} : {};
 }
 
+/** Reprice stored card rows for the selected vendor without re-scraping. */
+function cardsForVendor(snapshot, vendor) {
+  return Object.fromEntries(
+    Object.entries(snapshot.cards || {}).map(([deckName, rows]) => [
+      deckName,
+      (Array.isArray(rows) ? rows : []).map((row) => api.priceCardRow(row, vendor)),
+    ])
+  );
+}
+
 /**
  * Which Moxfield user this install tracks, if any.
  *
@@ -207,12 +217,13 @@ app.get('/api/history', async (req, res) => {
         .toArray()
     );
     res.json(
-      history.map((snap) => ({
+      history.map((snap, index) => ({
         date: snap.date,
         user: snap.user,
         vendor,
         prices: pricesForVendor(snap, vendor),
         images: snap.images || {},
+        cards: index === history.length - 1 ? cardsForVendor(snap, vendor) : undefined,
       }))
     );
   } catch (err) {
@@ -234,6 +245,7 @@ app.get('/api/latest', async (req, res) => {
       vendor,
       prices: pricesForVendor(latest, vendor),
       images: latest.images || {},
+      cards: cardsForVendor(latest, vendor),
     });
   } catch (err) {
     res.status(400).json({ error: err.message });
