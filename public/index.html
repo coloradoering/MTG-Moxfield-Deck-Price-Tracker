@@ -252,11 +252,7 @@
             flex: 1;
             overflow: hidden;
         }
-        .card-modal-body {
-            flex: 1;
-            overflow-y: auto;
-            padding: 16px 20px;
-        }
+        .card-modal-body { flex: 1; overflow-y: auto; padding: 16px 20px; }
         .card-modal-summary { color: #94a3b8; font-size: 0.82rem; margin-bottom: 12px; }
         .card-price-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
         .card-price-table th, .card-price-table td { padding: 10px 8px; border-bottom: 1px solid #263449; text-align: left; }
@@ -342,7 +338,7 @@
         </div>
     </div>
 
-    <!-- Individual card prices modal: uses the same window treatment as deck preview. -->
+    <!-- Individual card prices modal -->
     <div class="modal-overlay" id="cardPricesModal" onclick="if(event.target===this) closeCardPrices()">
         <div class="modal-box">
             <div class="modal-header">
@@ -728,13 +724,15 @@
             document.getElementById('cardPricesTitle').textContent = name + ' — Card Breakdown';
             const body = document.getElementById('cardPricesBody');
             body.innerHTML = '';
-            const pricedTotal = rows.reduce((sum, row) => sum + (Number.isFinite(Number(row.lineTotal)) ? Number(row.lineTotal) : 0), 0);
+            const pricedTotal = rows.reduce((sum, row) => {
+                const amount = Number(row.lineTotal);
+                return sum + (row.lineTotal != null && Number.isFinite(amount) ? amount : 0);
+            }, 0);
             const missing = rows.filter(row => row.lineTotal == null).length;
             const summary = document.createElement('div');
             summary.className = 'card-modal-summary';
             summary.textContent = rows.length + ' card entries · ' + missing + ' entries missing a finish price';
             body.appendChild(summary);
-
             const table = document.createElement('table');
             table.className = 'card-price-table';
             table.innerHTML = '<thead><tr><th>Card</th><th>Printing</th><th>Finish</th><th>Qty</th><th>Line total</th></tr></thead>';
@@ -746,119 +744,7 @@
                     [row.setName || row.set || '—', row.collectorNumber ? '#' + row.collectorNumber : ''].filter(Boolean).join(' '),
                     row.finish || '—',
                     '×' + row.quantity,
-                    row.lineTotal == null ? 'No finish price' : '            const embedUrl = deckUrl.replace('/decks/', '/embed/');
-            document.getElementById('modalTitle').textContent = name;
-            document.getElementById('previewIframe').src = embedUrl;
-            document.getElementById('openInMoxfield').href = deckUrl;
-            document.getElementById('previewModal').classList.add('active');
-        }
-
-        function closePreview() {
-            document.getElementById('previewIframe').src = 'about:blank';
-            document.getElementById('previewModal').classList.remove('active');
-        }
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') { closePreview(); closeCardPrices(); }
-        });
-
-        function renderChart() {
-            const dates = allHistory.map(h => h.date);
-
-            // Union of every deck across all snapshots, so a deck that was removed
-            // from the collection still shows its history rather than vanishing.
-            const latest = allHistory[allHistory.length - 1];
-            const nameSet = new Set();
-            for (const snap of allHistory) {
-                for (const [name, v] of Object.entries(snap.prices || {})) {
-                    if (v > 0) nameSet.add(name);
-                }
-            }
-            const deckNames = [...nameSet];
-
-            const fallbackColors = [
-                '#f43f5e', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
-                '#ec4899', '#06b6d4', '#84cc16', '#eab308', '#6366f1',
-                '#14b8a6', '#f97316', '#a855f7', '#22c55e', '#e11d48',
-                '#0ea5e9'
-            ];
-
-            const datasets = deckNames
-                .filter(name => !hiddenDecks.has(name))
-                .map((name, i) => {
-                    const info = allDecks.find(d => d.name === name);
-                    const color = info ? info.color : fallbackColors[i % fallbackColors.length];
-                    return {
-                        label: name,
-                        data: allHistory.map(h => h.prices[name] ?? null),
-                        borderColor: color,
-                        backgroundColor: color + '20',
-                        tension: 0.15,
-                        spanGaps: true,
-                        pointRadius: 2,
-                        pointHoverRadius: 5,
-                        borderWidth: 2
-                    };
-                });
-
-            if (chart) chart.destroy();
-
-            const ctx = document.getElementById('valueChart').getContext('2d');
-            chart = new Chart(ctx, {
-                type: 'line',
-                data: { labels: dates, datasets },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    animation: {
-                        duration: 1200,
-                        easing: 'easeOutQuart',
-                        delay: (ctx) => {
-                            if (ctx.type === 'data' && ctx.mode === 'default') {
-                                return ctx.dataIndex * 50 + ctx.datasetIndex * 100;
-                            }
-                            return 0;
-                        }
-                    },
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: '#0b1220',
-                            borderColor: '#334155',
-                            borderWidth: 1,
-                            padding: 12,
-                            titleColor: '#e2e8f0',
-                            bodyColor: '#e2e8f0',
-                            itemSort: (a, b) => (b.parsed.y || 0) - (a.parsed.y || 0),
-                            callbacks: {
-                                label: ctx => {
-                                    const v = ctx.parsed.y;
-                                    return `  ${ctx.dataset.label}: ${v ? '$' + v.toFixed(2) : '—'}`;
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        y: {
-                            ticks: { color: '#64748b', callback: v => '$' + v },
-                            grid: { color: '#1e293b' }
-                        },
-                        x: {
-                            ticks: { color: '#64748b', maxRotation: 45, autoSkipPadding: 20 },
-                            grid: { color: '#1e293b' }
-                        }
-                    }
-                }
-            });
-        }
-
-        loadUser();
-        loadVendors().then(loadData);
-    </script>
-</body>
-</html>
- + Number(row.lineTotal).toFixed(2)
+                    row.lineTotal == null ? 'No finish price' : '$' + Number(row.lineTotal).toFixed(2)
                 ];
                 values.forEach((value, index) => {
                     const td = document.createElement('td');
@@ -871,231 +757,7 @@
             table.appendChild(tbody);
             body.appendChild(table);
             document.getElementById('cardPricesTotal').textContent =
-                'Card rows:             const embedUrl = deckUrl.replace('/decks/', '/embed/');
-            document.getElementById('modalTitle').textContent = name;
-            document.getElementById('previewIframe').src = embedUrl;
-            document.getElementById('openInMoxfield').href = deckUrl;
-            document.getElementById('previewModal').classList.add('active');
-        }
-
-        function closePreview() {
-            document.getElementById('previewIframe').src = 'about:blank';
-            document.getElementById('previewModal').classList.remove('active');
-        }
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closePreview();
-        });
-
-        function renderChart() {
-            const dates = allHistory.map(h => h.date);
-
-            // Union of every deck across all snapshots, so a deck that was removed
-            // from the collection still shows its history rather than vanishing.
-            const latest = allHistory[allHistory.length - 1];
-            const nameSet = new Set();
-            for (const snap of allHistory) {
-                for (const [name, v] of Object.entries(snap.prices || {})) {
-                    if (v > 0) nameSet.add(name);
-                }
-            }
-            const deckNames = [...nameSet];
-
-            const fallbackColors = [
-                '#f43f5e', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
-                '#ec4899', '#06b6d4', '#84cc16', '#eab308', '#6366f1',
-                '#14b8a6', '#f97316', '#a855f7', '#22c55e', '#e11d48',
-                '#0ea5e9'
-            ];
-
-            const datasets = deckNames
-                .filter(name => !hiddenDecks.has(name))
-                .map((name, i) => {
-                    const info = allDecks.find(d => d.name === name);
-                    const color = info ? info.color : fallbackColors[i % fallbackColors.length];
-                    return {
-                        label: name,
-                        data: allHistory.map(h => h.prices[name] ?? null),
-                        borderColor: color,
-                        backgroundColor: color + '20',
-                        tension: 0.15,
-                        spanGaps: true,
-                        pointRadius: 2,
-                        pointHoverRadius: 5,
-                        borderWidth: 2
-                    };
-                });
-
-            if (chart) chart.destroy();
-
-            const ctx = document.getElementById('valueChart').getContext('2d');
-            chart = new Chart(ctx, {
-                type: 'line',
-                data: { labels: dates, datasets },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    animation: {
-                        duration: 1200,
-                        easing: 'easeOutQuart',
-                        delay: (ctx) => {
-                            if (ctx.type === 'data' && ctx.mode === 'default') {
-                                return ctx.dataIndex * 50 + ctx.datasetIndex * 100;
-                            }
-                            return 0;
-                        }
-                    },
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: '#0b1220',
-                            borderColor: '#334155',
-                            borderWidth: 1,
-                            padding: 12,
-                            titleColor: '#e2e8f0',
-                            bodyColor: '#e2e8f0',
-                            itemSort: (a, b) => (b.parsed.y || 0) - (a.parsed.y || 0),
-                            callbacks: {
-                                label: ctx => {
-                                    const v = ctx.parsed.y;
-                                    return `  ${ctx.dataset.label}: ${v ? '$' + v.toFixed(2) : '—'}`;
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        y: {
-                            ticks: { color: '#64748b', callback: v => '$' + v },
-                            grid: { color: '#1e293b' }
-                        },
-                        x: {
-                            ticks: { color: '#64748b', maxRotation: 45, autoSkipPadding: 20 },
-                            grid: { color: '#1e293b' }
-                        }
-                    }
-                }
-            });
-        }
-
-        loadUser();
-        loadVendors().then(loadData);
-    </script>
-</body>
-</html>
- + pricedTotal.toFixed(2) + ' · Deck total:             const embedUrl = deckUrl.replace('/decks/', '/embed/');
-            document.getElementById('modalTitle').textContent = name;
-            document.getElementById('previewIframe').src = embedUrl;
-            document.getElementById('openInMoxfield').href = deckUrl;
-            document.getElementById('previewModal').classList.add('active');
-        }
-
-        function closePreview() {
-            document.getElementById('previewIframe').src = 'about:blank';
-            document.getElementById('previewModal').classList.remove('active');
-        }
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closePreview();
-        });
-
-        function renderChart() {
-            const dates = allHistory.map(h => h.date);
-
-            // Union of every deck across all snapshots, so a deck that was removed
-            // from the collection still shows its history rather than vanishing.
-            const latest = allHistory[allHistory.length - 1];
-            const nameSet = new Set();
-            for (const snap of allHistory) {
-                for (const [name, v] of Object.entries(snap.prices || {})) {
-                    if (v > 0) nameSet.add(name);
-                }
-            }
-            const deckNames = [...nameSet];
-
-            const fallbackColors = [
-                '#f43f5e', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
-                '#ec4899', '#06b6d4', '#84cc16', '#eab308', '#6366f1',
-                '#14b8a6', '#f97316', '#a855f7', '#22c55e', '#e11d48',
-                '#0ea5e9'
-            ];
-
-            const datasets = deckNames
-                .filter(name => !hiddenDecks.has(name))
-                .map((name, i) => {
-                    const info = allDecks.find(d => d.name === name);
-                    const color = info ? info.color : fallbackColors[i % fallbackColors.length];
-                    return {
-                        label: name,
-                        data: allHistory.map(h => h.prices[name] ?? null),
-                        borderColor: color,
-                        backgroundColor: color + '20',
-                        tension: 0.15,
-                        spanGaps: true,
-                        pointRadius: 2,
-                        pointHoverRadius: 5,
-                        borderWidth: 2
-                    };
-                });
-
-            if (chart) chart.destroy();
-
-            const ctx = document.getElementById('valueChart').getContext('2d');
-            chart = new Chart(ctx, {
-                type: 'line',
-                data: { labels: dates, datasets },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    animation: {
-                        duration: 1200,
-                        easing: 'easeOutQuart',
-                        delay: (ctx) => {
-                            if (ctx.type === 'data' && ctx.mode === 'default') {
-                                return ctx.dataIndex * 50 + ctx.datasetIndex * 100;
-                            }
-                            return 0;
-                        }
-                    },
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: '#0b1220',
-                            borderColor: '#334155',
-                            borderWidth: 1,
-                            padding: 12,
-                            titleColor: '#e2e8f0',
-                            bodyColor: '#e2e8f0',
-                            itemSort: (a, b) => (b.parsed.y || 0) - (a.parsed.y || 0),
-                            callbacks: {
-                                label: ctx => {
-                                    const v = ctx.parsed.y;
-                                    return `  ${ctx.dataset.label}: ${v ? '$' + v.toFixed(2) : '—'}`;
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        y: {
-                            ticks: { color: '#64748b', callback: v => '$' + v },
-                            grid: { color: '#1e293b' }
-                        },
-                        x: {
-                            ticks: { color: '#64748b', maxRotation: 45, autoSkipPadding: 20 },
-                            grid: { color: '#1e293b' }
-                        }
-                    }
-                }
-            });
-        }
-
-        loadUser();
-        loadVendors().then(loadData);
-    </script>
-</body>
-</html>
- + Number(deckTotal).toFixed(2);
+                'Priced rows: $' + pricedTotal.toFixed(2) + ' · Deck total: $' + Number(deckTotal).toFixed(2);
             document.getElementById('cardPricesModal').classList.add('active');
         }
 
@@ -1118,7 +780,7 @@
         }
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closePreview();
+            if (e.key === 'Escape') { closePreview(); closeCardPrices(); }
         });
 
         function renderChart() {
