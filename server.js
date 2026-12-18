@@ -397,16 +397,23 @@ app.get('/api/chrome', async (req, res) => {
 
 app.post('/api/scrub', async (req, res) => {
   const { date } = req.body || {};
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+  if (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) ||
       Number.isNaN(Date.parse(`${date}T00:00:00Z`)) ||
       new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) {
     return res.status(400).json({ error: 'Invalid date. Use a real calendar date in YYYY-MM-DD format.' });
   }
   try {
-    const result = await withDb((db) =>
-      db.collection('price_logs').deleteMany({ date: { $regex: `^${date}` } })
-    );
-    res.json({ ok: true, deleted: result.deletedCount });
+    const result = await withDb(async (db) => {
+      const user = await currentUser(db);
+      if (!user) throw new Error('Choose a Moxfield user before deleting history.');
+      const nextDate = new Date(Date.parse(`${date}T00:00:00Z`) + 86400000)
+        .toISOString().slice(0, 10);
+      return db.collection('price_logs').deleteMany({
+        user,
+        date: { $gte: date, $lt: nextDate },
+      });
+    });
+    res.json({ ok: true, deleted: result.deletedCount, date });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
