@@ -311,13 +311,13 @@ function priceCardRow(row, vendor = DEFAULT_VENDOR) {
 }
 
 /**
- * Calculate Moxfield's priced boards, respecting its commander/signature-spell
- * inclusion settings. Basic lands are deliberately included. Finish-specific
- * price fields are mandatory so a foil or etched card is never valued as nonfoil.
+ * Calculate the tracker's priced boards. Commanders are always included in
+ * the tracker total, regardless of Moxfield's includeCommandersInPrice flag.
+ * Signature spells still respect their Moxfield inclusion setting. Basic lands
+ * are deliberately included.
  */
 function deckValue(deck, vendor = DEFAULT_VENDOR) {
   const total = deckCardDetails(deck).filter((row) => {
-    if (row.board === 'commanders' && deck?.includeCommandersInPrice === false) return false;
     if (row.board === 'signatureSpells' && deck?.includeSignatureSpellsInPrice === false) return false;
     return row.board === 'mainboard' || row.board === 'commanders' || row.board === 'signatureSpells';
   }).reduce((sum, row) => {
