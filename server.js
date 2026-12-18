@@ -1,3 +1,5 @@
+require('./env');
+
 const express = require('express');
 const { MongoClient } = require('mongodb');
 const fs = require('fs');
@@ -10,6 +12,8 @@ const { colorFor } = require('./colors');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+// Keep the local dashboard private by default; opt into LAN access explicitly with HOST=0.0.0.0.
+const HOST = process.env.HOST || '127.0.0.1';
 const MONGO_URL = process.env.MONGO_URL || 'mongodb://localhost:27017';
 const DB_NAME = process.env.DB_NAME || 'moxfield_tracker';
 const DEFAULT_USER = process.env.MOXFIELD_USER || null;
@@ -404,7 +408,7 @@ async function runScrape(onProgress) {
   });
 }
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, HOST, () => {
   console.log(`📊 Dashboard running at http://localhost:${PORT}`);
 });
 
