@@ -302,8 +302,9 @@ async function hydrateMissingTcgplayerPrices(deck, { fetchImpl = globalThis.fetc
       const current = raw == null || raw === '' ? NaN : Number(raw);
       const id = card.scryfall_id || card.scryfallId;
       if (Number.isFinite(current) && current >= 0) continue;
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
+      const candidateKey = `${id || ''}:${field}`;
+      if (!id || seen.has(candidateKey)) continue;
+      seen.add(candidateKey);
       candidates.push({ card, id, field });
     }
   }
