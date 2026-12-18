@@ -479,8 +479,11 @@
                     fetch(`/api/decks?vendor=${encodeURIComponent(vendor)}`)
                 ]);
 
-                allHistory = await historyRes.json();
+                const historyBody = await historyRes.json();
                 const deckBody = await decksRes.json();
+                if (!historyRes.ok) throw new Error(historyBody.error || 'Could not load price history');
+                if (!decksRes.ok) throw new Error(deckBody.error || 'Could not load tracked decks');
+                allHistory = Array.isArray(historyBody) ? historyBody : [];
                 allDecks = Array.isArray(deckBody) ? deckBody : deckBody.decks || [];
                 const deckSource = deckBody.source || 'registry';
 
@@ -505,24 +508,36 @@
                 updateToggleAllBtn();
             } catch (err) {
                 console.error('Error loading data:', err);
+                document.getElementById('lastUpdated').textContent = `Could not load dashboard data: ${err.message}`;
+                setStatus(err.message, 'error');
             }
         }
 
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[char]);
+        }
+
         function renderStats(latest, previous) {
-            const prices = Object.entries(latest.prices).filter(([, v]) => v > 0);
+            const prices = Object.entries(latest.prices || {}).filter(([, v]) => Number.isFinite(v) && v > 0);
             const totalValue = prices.reduce((sum, [, v]) => sum + v, 0);
-            const avgValue = totalValue / prices.length;
+            const avgValue = prices.length ? totalValue / prices.length : 0;
             const mostValuable = [...prices].sort((a, b) => b[1] - a[1])[0];
 
             let changeHtml = '<span style="color:#64748b">—</span>';
             let changeClass = '';
             if (previous) {
-                const prevTotal = Object.values(previous.prices).filter(v => v > 0).reduce((s, v) => s + v, 0);
-                const diff = totalValue - prevTotal;
-                const pct = ((diff / prevTotal) * 100).toFixed(2);
-                const sign = diff >= 0 ? '+' : '';
-                changeClass = diff >= 0 ? 'positive' : 'negative';
-                changeHtml = `${sign}$${diff.toFixed(2)} (${sign}${pct}%)`;
+                const prevTotal = Object.values(previous.prices || {}).filter(v => Number.isFinite(v) && v > 0).reduce((s, v) => s + v, 0);
+                if (prevTotal > 0) {
+                    const diff = totalValue - prevTotal;
+                    const pct = ((diff / prevTotal) * 100).toFixed(2);
+                    const sign = diff >= 0 ? '+' : '';
+                    changeClass = diff >= 0 ? 'positive' : 'negative';
+                    changeHtml = `${sign}${diff.toFixed(2)} (${sign}${pct}%)`;
+                } else {
+                    changeHtml = '<span style="color:#64748b">No prior value</span>';
+                }
             }
 
             document.getElementById('stats').innerHTML = `
@@ -540,7 +555,7 @@
                 </div>
                 <div class="stat-card">
                     <div class="stat-label">Most Valuable</div>
-                    <div class="stat-value" style="font-size:1rem; word-break:break-word;">${mostValuable ? mostValuable[0] : 'N/A'}</div>
+                    <div class="stat-value" style="font-size:1rem; word-break:break-word;">${mostValuable ? escapeHtml(mostValuable[0]) : 'N/A'}</div>
                 </div>
             `;
         }
@@ -629,9 +644,17 @@
             updateToggleAllBtn();
         }
 
+        function chartDeckNames() {
+            return [...new Set(allHistory.flatMap((snap) =>
+                Object.entries(snap.prices || {}).filter(([, value]) => value > 0).map(([name]) => name)
+            ))];
+        }
+
         function toggleAll() {
-            if (hiddenDecks.size === allDecks.length) hiddenDecks.clear();
-            else hiddenDecks = new Set(allDecks.map(d => d.name));
+            const names = chartDeckNames();
+            const allHidden = names.length > 0 && names.every((name) => hiddenDecks.has(name));
+            if (allHidden) hiddenDecks.clear();
+            else hiddenDecks = new Set(names);
             refreshCards();
             renderChart();
             updateToggleAllBtn();
@@ -639,7 +662,8 @@
 
         function updateToggleAllBtn() {
             const btn = document.getElementById('toggleAllBtn');
-            btn.textContent = hiddenDecks.size === allDecks.length ? 'Show All' : 'Hide All';
+            const names = chartDeckNames();
+            btn.textContent = names.length > 0 && names.every((name) => hiddenDecks.has(name)) ? 'Show All' : 'Hide All';
         }
 
         function openPreview(name, deckUrl) {
