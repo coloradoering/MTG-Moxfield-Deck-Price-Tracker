@@ -223,7 +223,7 @@ app.get('/api/history', async (req, res) => {
         vendor,
         prices: pricesForVendor(snap, vendor),
         images: snap.images || {},
-        cards: index === history.length - 1 ? cardsForVendor(snap, vendor) : undefined,
+        cards: index >= history.length - 2 ? cardsForVendor(snap, vendor) : undefined,
       }))
     );
   } catch (err) {
@@ -307,7 +307,7 @@ app.get('/api/decks', async (req, res) => {
         format: d.format,
         color: colorFor(d.name),
         url: d.publicId ? `https://moxfield.com/decks/${d.publicId}` : null,
-        image: latest?.images?.[d.name]?.[0] || null,
+        image: latest?.images?.[d.name] || null,
       })),
       source: fallback ? 'price_logs' : 'registry',
       vendor,
