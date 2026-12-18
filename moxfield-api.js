@@ -300,10 +300,20 @@ async function hydrateMissingTcgplayerPrices(deck, { fetchImpl = globalThis.fetc
       const field = finish === 'nonfoil' ? 'usd' : finish === 'glossy' ? 'usd_foil' : `usd_${finish}`;
       const raw = card.prices?.[field];
       const current = raw == null || raw === '' ? NaN : Number(raw);
-      const id = card.scryfall_id || card.scryfallId;
+      const scryfallId = card.scryfall_id || card.scryfallId;
+      const tcgplayerId = card.tcgplayer_id || card.tcgplayerId;
+      const tcgplayerEtchedId = card.tcgplayer_etched_id || card.tcgplayerEtchedId;
+      const exactTcgplayerId = finish === 'etched' && tcgplayerEtchedId ? tcgplayerEtchedId : tcgplayerId;
+      const lookup = exactTcgplayerId && finish === 'etched'
+        ? { cacheKey: `tcgplayer:${exactTcgplayerId}`, path: `/cards/tcgplayer/${encodeURIComponent(exactTcgplayerId)}` }
+        : scryfallId
+          ? { cacheKey: `scryfall:${scryfallId}`, path: `/cards/${encodeURIComponent(scryfallId)}` }
+          : exactTcgplayerId
+            ? { cacheKey: `tcgplayer:${exactTcgplayerId}`, path: `/cards/tcgplayer/${encodeURIComponent(exactTcgplayerId)}` }
+            : null;
       if (Number.isFinite(current) && current >= 0) continue;
-      if (!id) continue;
-      candidates.push({ card, id, field });
+      if (!lookup) continue;
+      candidates.push({ card, field, ...lookup });
     }
   }
 
@@ -346,8 +356,10 @@ function priceCardRow(row, vendor = DEFAULT_VENDOR) {
   const selected = priceForCard({ finish: row.finish, card: { prices: row.prices } }, vendor);
   return {
     ...row,
-    unitPrice: selected.unitPrice,
-    lineTotal: selected.unitPrice == null ? null : Math.round(selected.unitPrice * row.quantity * 100) / 100,
+    unitPrice: selected.unitPrice == null ? null : Math.round((selected.unitPrice + Number.EPSILON) * 100) / 100,
+    lineTotal: selected.unitPrice == null
+      ? null
+      : Math.round((selected.unitPrice + Number.EPSILON) * 100) * row.quantity / 100,
     priceField: selected.priceField,
   };
 }
@@ -368,7 +380,7 @@ function deckValue(deck, vendor = DEFAULT_VENDOR) {
     const priced = priceCardRow(row, vendor);
     return sum + (priced.lineTotal == null ? 0 : priced.lineTotal);
   }, 0);
-  return Math.round(total * 100) / 100;
+  return Math.round((total + Number.EPSILON) * 100) / 100;
 }
 
 /** Every supported vendor's total for one deck, for comparison and storage. */
