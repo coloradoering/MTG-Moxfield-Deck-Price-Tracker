@@ -282,8 +282,10 @@ function deckValue(deck, vendor = DEFAULT_VENDOR) {
     if (row.board === 'signatureSpells' && deck?.includeSignatureSpellsInPrice === false) return false;
     return row.board === 'mainboard' || row.board === 'commanders' || row.board === 'signatureSpells';
   }).reduce((sum, row) => {
-    const selected = priceForCard({ finish: row.finish, card: { prices: row.prices } }, vendor);
-    return sum + (selected.unitPrice == null ? 0 : selected.unitPrice * row.quantity);
+    // Use the same per-entry cent rounding as the card breakdown so its rows
+    // reconcile exactly to the deck total shown in the dashboard.
+    const priced = priceCardRow(row, vendor);
+    return sum + (priced.lineTotal == null ? 0 : priced.lineTotal);
   }, 0);
   return Math.round(total * 100) / 100;
 }
