@@ -263,3 +263,19 @@ test('nested selected printings override flattened base-printing board data', ()
   assert.equal(row.collectorNumber, '99');
   assert.equal(api.priceCardRow(row, 'tcgplayer').lineTotal, 8.75);
 });
+
+test('every card with a flavor name uses it as its display name without losing oracle identity', () => {
+  const deck = {
+    mainboard: {
+      one: { quantity: 1, card: { name: 'Whip of Erebos', flavor_name: 'El Dorado Sarcophagus', prices: { usd: 12.33 } } },
+      two: { quantity: 1, card: { name: 'Another Card', flavorName: 'Its Alternate Title', prices: { usd: 2.50 } } },
+      three: { quantity: 1, card: { name: 'Ordinary Card', prices: { usd: 1.00 } } }
+    }
+  };
+  const rows = api.deckCardDetails(deck);
+  assert.equal(rows[0].name, 'Whip of Erebos');
+  assert.equal(rows[0].displayName, 'El Dorado Sarcophagus');
+  assert.equal(rows[1].displayName, 'Its Alternate Title');
+  assert.equal(rows[2].displayName, 'Ordinary Card');
+  assert.equal(api.priceCardRow(rows[0], 'tcgplayer').unitPrice, 12.33);
+});
