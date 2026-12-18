@@ -292,7 +292,6 @@ async function hydrateMissingTcgplayerPrices(deck, { fetchImpl = globalThis.fetc
   }
 
   const candidates = [];
-  const seen = new Set();
   for (const { entries } of deckBoardsForPricing(deck)) {
     for (const entry of entries) {
       const card = entry.card || {};
@@ -302,9 +301,7 @@ async function hydrateMissingTcgplayerPrices(deck, { fetchImpl = globalThis.fetc
       const current = raw == null || raw === '' ? NaN : Number(raw);
       const id = card.scryfall_id || card.scryfallId;
       if (Number.isFinite(current) && current >= 0) continue;
-      const candidateKey = `${id || ''}:${field}`;
-      if (!id || seen.has(candidateKey)) continue;
-      seen.add(candidateKey);
+      if (!id) continue;
       candidates.push({ card, id, field });
     }
   }
