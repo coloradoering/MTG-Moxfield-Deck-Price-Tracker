@@ -104,7 +104,17 @@ async function fetchUserDecks(page, userName, { pageSize = 100, onPage } = {}) {
     });
 
     const body = await apiGetInPage(page, `/v2/decks/search-sfw?${q}`);
-    total = body.totalResults ?? 0;
+
+    // Moxfield occasionally changes or partially returns this undocumented
+    // endpoint. Treat an unexpected payload as a failed scrape, not an empty
+    // collection (which could deactivate every previously tracked deck).
+    if (!body || !Number.isInteger(body.totalResults) || !Array.isArray(body.data)) {
+      throw new Error(
+        `Unexpected Moxfield deck-search response on page ${pageNumber}; ` +
+        'expected totalResults and data[]. No registry changes were made.'
+      );
+    }
+    total = body.totalResults;
 
     if (total >= UNFILTERED_SENTINEL) {
       throw new Error(
