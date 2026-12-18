@@ -30,6 +30,7 @@ A *snapshot* is one document per scrape run:
   "user": "yourname",
   "prices": { "deck name": 90.73 },
   "images": { "deck name": ["https://assets.moxfield.net/cards/card-…-normal.webp"] },
+  "cards": { "deck name": [{ "name": "Card", "set": "set", "collectorNumber": "1", "finish": "nonfoil", "prices": {} }] },
   "deckIds": { "deck name": "publicId" },
   "formats": { "deck name": "commander" },
   "missing": {}
@@ -66,7 +67,7 @@ This also explains the project's shape: it is a companion to your browser sessio
 | `run.js` | Scrape entry point. Connects to Chrome, resolves your collection, prices each deck, writes one snapshot to MongoDB. |
 | `decks.js` | Chart colours only. Deck selection is no longer configured here — set `MOXFIELD_USER` instead. |
 | `server.js` | Express server. Serves the dashboard and a small JSON API. Port `3000` (override with `PORT`). |
-| `public/index.html` | Dashboard UI — stat cards, Chart.js line chart, per-deck cards with prices and day-over-day change, deck preview modal. |
+| `public/index.html` | Dashboard UI — stat cards, Chart.js line chart, per-deck prices, expandable individual-card prices with printing/finish, and deck preview modal. |
 | `buh.js` | Seed script — inserts **fake** historical data so the dashboard has something to render. Destructive. |
 | `scrub.js` | Deletes all snapshots for the current date, so you can re-run a scrape cleanly. |
 | `start-chrome.bat` | Windows helper that launches Chrome with remote debugging on port `9222`. |
@@ -189,11 +190,11 @@ If the dashboard says *"No data yet"*, you either haven't scraped or MongoDB is 
 
 | Endpoint | Returns |
 |---|---|
-| `GET /api/history` | All snapshots, sorted oldest → newest. |
-| `GET /api/latest` | The single most recent snapshot. |
+| `GET /api/history` | All snapshots, sorted oldest → newest; latest snapshot includes card-level prices. |
+| `GET /api/latest` | The single most recent snapshot, including card-level prices. |
 | `GET /api/decks` | Deck metadata for the UI: name, chart colour, Moxfield URL, commander image. |
 
-The server opens and closes a MongoDB connection per request. Fine for a local single-user dashboard; not appropriate for anything load-bearing.
+The server reuses a MongoDB connection pool for dashboard requests and closes it during graceful shutdown.
 
 ---
 
@@ -218,7 +219,7 @@ Everything is environment-driven; no source edits needed. Copy `.env.example` to
 
 ## Design notes and gotchas
 
-**Values are computed from card prices, not read off the page.** Each deck's total is the sum of `prices.usd` (or `usd_foil` for foils) across the mainboard plus the commander, with basic lands excluded — matching how the deck page reports it. Cross-checked against recorded history: a deck the chart shows at $86.61 computes to $90.73, and one at $1054.17 computes to $1045.24. Those gaps are real card-price drift, not error.
+**Values are computed from the selected printing and finish.** Each deck total uses the exact Moxfield entry finish (`nonFoil`, `foil`, `etched`, or `glossy`) and its matching vendor price field. Glossy uses the foil estimate because Moxfield does not expose a separate glossy price field. Missing foil/etched prices are not silently replaced with nonfoil prices. Basic lands are included. Commander and signature-spell inclusion follows the deck settings when those flags are present.
 
 **A deck that fails is recorded under `missing`, not as `$0.00`.** Writing a zero would make a broken scrape indistinguishable from a worthless deck. Failures appear in the console and in the snapshot; that deck simply has no point for that run.
 
@@ -226,7 +227,7 @@ Everything is environment-driven; no source edits needed. Copy `.env.example` to
 
 **`buh.js` writes fake data.** It clears `price_logs` and inserts five backdated snapshots with randomised values around a hardcoded set of prices. Never run it against a database you care about.
 
-**Tracking is per-deck, not per-card.** You get the portfolio total over time, not which card moved.
+**Card-level details are saved with each new snapshot.** Expand a deck card in the dashboard to inspect each card’s printing (set and collector number), finish, quantity, unit price, and extended price. Existing snapshots predate this data; run a fresh scrape to populate it.
 
 **The API is undocumented.** `api2.moxfield.com` is what Moxfield's own web client calls; it can change without notice. If discovery breaks, `moxfield-api.js` is where to look. Note that only the `authorUserNames` filter works — `userName`, `author`, and `createdByUser` are silently ignored and return the entire site, which is why the code rejects any `totalResults` of 10000.
 
