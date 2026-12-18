@@ -158,7 +158,6 @@ test('missing TCGplayer foil price hydrates from the exact Scryfall printing', a
         card: {
           name: 'Whip of Erebos',
           flavor_name: 'El Dorado Sarcophagus',
-          scryfall_id: '11111111-2222-4333-8444-555555555555',
           tcgplayer_id: 659027,
           prices: { usd: 12.33 }
         }
@@ -176,7 +175,7 @@ test('missing TCGplayer foil price hydrates from the exact Scryfall printing', a
     }
   });
 
-  assert.match(requestedUrl, /11111111-2222-4333-8444-555555555555$/);
+  assert.match(requestedUrl, /\/cards\/tcgplayer\/659027$/);
   assert.deepEqual(result, { checked: 1, hydrated: 1, unavailable: 0 });
   const [row] = api.deckCardDetails(deck);
   assert.equal(row.displayName, 'El Dorado Sarcophagus');
