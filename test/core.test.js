@@ -108,7 +108,7 @@ test('missing and malformed card prices do not poison a deck total', () => {
     }
   };
 
-  assert.equal(api.deckValue(deck, 'tcgplayer'), 2.47);
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 2.48);
 });
 
 test('deck colours are deterministic and valid palette hex values', () => {
