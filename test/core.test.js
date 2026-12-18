@@ -149,6 +149,42 @@ test('card diagnostics preserve exact printing identifiers and raw vendor prices
   assert.equal(priced.lineTotal, null);
 });
 
+test('missing TCGplayer foil price hydrates from the exact Scryfall printing', async () => {
+  const deck = {
+    mainboard: {
+      alternate: {
+        quantity: 2,
+        finish: 'foil',
+        card: {
+          name: 'Whip of Erebos',
+          flavor_name: 'El Dorado Sarcophagus',
+          scryfall_id: '11111111-2222-4333-8444-555555555555',
+          tcgplayer_id: 659027,
+          prices: { usd: 12.33 }
+        }
+      }
+    }
+  };
+  let requestedUrl = '';
+  const result = await api.hydrateMissingTcgplayerPrices(deck, {
+    fetchImpl: async (url) => {
+      requestedUrl = url;
+      return {
+        ok: true,
+        json: async () => ({ prices: { usd: '12.33', usd_foil: '18.75' } })
+      };
+    }
+  });
+
+  assert.match(requestedUrl, /11111111-2222-4333-8444-555555555555$/);
+  assert.deepEqual(result, { checked: 1, hydrated: 1, unavailable: 0 });
+  const [row] = api.deckCardDetails(deck);
+  assert.equal(row.displayName, 'El Dorado Sarcophagus');
+  assert.equal(api.priceCardRow(row, 'tcgplayer').unitPrice, 18.75);
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 37.5);
+  assert.equal(row.priceSources.usd_foil, 'scryfall-exact-printing');
+});
+
 test('deck colours are deterministic and valid palette hex values', () => {
   const first = colorFor('Test Deck');
   assert.equal(colorFor('Test Deck'), first);
