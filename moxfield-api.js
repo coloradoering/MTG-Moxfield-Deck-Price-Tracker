@@ -180,15 +180,9 @@ function resolveVendor(name) {
   const key = String(name).toLowerCase().replace(/[^a-z]/g, '');
   if (VENDORS[key]) return key;
   const aliases = {
-    tcg: 'tcgplayer',
-    usd: 'tcgplayer',
-    ck: 'cardkingdom',
-    csi: 'coolstuff',
-    scg: 'starcity',
-    mp: 'manapool',
-    ct: 'cardtrader',
-    cm: 'cardmarket',
-    eur: 'cardmarket',
+    tcg: 'tcgplayer', usd: 'tcgplayer', ck: 'cardkingdom',
+    csi: 'coolstuff', scg: 'starcity', mp: 'manapool',
+    ct: 'cardtrader', cm: 'cardmarket', eur: 'cardmarket',
   };
   if (aliases[key]) return aliases[key];
   throw new Error(
@@ -196,49 +190,104 @@ function resolveVendor(name) {
   );
 }
 
+/** Moxfield's full-deck endpoint has appeared in both flattened and boards.*.cards forms. */
+function boardEntries(deck, boardName) {
+  const flat = deck?.[boardName];
+  const nested = deck?.boards?.[boardName]?.cards;
+  const board = flat && typeof flat === 'object' ? (flat.cards || flat) : nested;
+  return Object.values(board && typeof board === 'object' ? board : {});
+}
+
+function finishForEntry(entry = {}) {
+  const raw = String(entry.finish || '').toLowerCase();
+  if (['foil', 'etched', 'glossy', 'nonfoil'].includes(raw)) return raw;
+  if (entry.isEtched) return 'etched';
+  return entry.isFoil ? 'foil' : 'nonfoil';
+}
+
 /**
- * Total market value for one vendor, computed from per-card prices.
- *
- * Reproduces the deck page's own total rather than reading it off the DOM. The
- * page renders one vendor at a time inside `#shoppingcart`, so scraping its text
- * recorded whichever storefront the browsing session happened to have selected
- * (Card Kingdom by default) — which is why historical snapshots show CK prices.
- *
- * Board coverage matches Moxfield: mainboard + commanders + signature spells,
- * basic lands excluded.
+ * Resolve the exact finish-specific Moxfield price field. Glossy has no distinct
+ * vendor field in Moxfield's price payload, so its displayed estimate uses foil.
+ * Missing foil/etched prices stay missing; they are never silently priced as nonfoil.
+ */
+function priceForCard(cardOrEntry, vendor = DEFAULT_VENDOR) {
+  const key = resolveVendor(vendor);
+  const entry = cardOrEntry?.card ? cardOrEntry : { card: cardOrEntry };
+  const card = entry.card || {};
+  const finish = finishForEntry(entry);
+  const suffix = finish === 'nonfoil' ? '' : finish === 'glossy' ? '_foil' : `_${finish}`;
+  const field = `${VENDORS[key].field}${suffix}`;
+  const raw = card.prices?.[field];
+  const value = raw == null || raw === '' ? NaN : Number(raw);
+  return {
+    finish,
+    priceField: field,
+    unitPrice: Number.isFinite(value) && value >= 0 ? value : null,
+  };
+}
+
+function deckBoardsForPricing(deck) {
+  const boards = [{ name: 'mainboard', entries: boardEntries(deck, 'mainboard') }];
+  if (deck?.includeCommandersInPrice !== false) {
+    boards.push({ name: 'commanders', entries: boardEntries(deck, 'commanders') });
+  }
+  if (deck?.includeSignatureSpellsInPrice !== false) {
+    boards.push({ name: 'signatureSpells', entries: boardEntries(deck, 'signatureSpells') });
+  }
+  return boards;
+}
+
+/** All card rows with exact printing identity and raw vendor prices for the UI. */
+function deckCardDetails(deck) {
+  const rows = [];
+  for (const board of deckBoardsForPricing(deck)) {
+    for (const entry of board.entries) {
+      const card = entry.card || {};
+      const finish = finishForEntry(entry);
+      rows.push({
+        name: card.name || entry.name || 'Unknown card',
+        quantity: Number.isFinite(Number(entry.quantity)) && Number(entry.quantity) > 0 ? Number(entry.quantity) : 1,
+        board: board.name,
+        set: card.set || card.setCode || '',
+        setName: card.set_name || card.setName || '',
+        collectorNumber: card.cn || card.collector_number || card.collectorNumber || '',
+        finish,
+        isBasicLand: /\\bbasic\\s+land\\b/i.test(card.type_line || '') || Boolean(card.isBasicLand || card.isBasic),
+        prices: card.prices || {},
+      });
+    }
+  }
+  return rows;
+}
+
+/** Add selected-vendor unit and extended prices to a stored card row. */
+function priceCardRow(row, vendor = DEFAULT_VENDOR) {
+  const selected = priceForCard({ finish: row.finish, card: { prices: row.prices } }, vendor);
+  return {
+    ...row,
+    unitPrice: selected.unitPrice,
+    lineTotal: selected.unitPrice == null ? null : Math.round(selected.unitPrice * row.quantity * 100) / 100,
+    priceField: selected.priceField,
+  };
+}
+
+/**
+ * Calculate Moxfield's priced boards, respecting its commander/signature-spell
+ * inclusion settings. Basic lands are deliberately included. Finish-specific
+ * price fields are mandatory so a foil or etched card is never valued as nonfoil.
  */
 function deckValue(deck, vendor = DEFAULT_VENDOR) {
-  const key = resolveVendor(vendor);
-  const field = VENDORS[key].field;
-
-  const sumBoard = (board) => {
-    let total = 0;
-    for (const entry of Object.values(board || {})) {
-      const card = entry.card || {};
-      if (card.isBasicLand || card.isBasic) continue;
-      const prices = card.prices || {};
-      const foilField = `${field}_foil`;
-      const raw = entry.isFoil && prices[foilField] != null ? prices[foilField] : prices[field];
-      const value = Number.parseFloat(raw);
-      if (Number.isFinite(value)) total += value * (entry.quantity || 1);
-    }
-    return total;
-  };
-
-  const total =
-    sumBoard(deck.mainboard) +
-    sumBoard(deck.commanders) +
-    sumBoard(deck.signatureSpells);
-
+  const total = deckCardDetails(deck).reduce((sum, row) => {
+    const selected = priceForCard({ finish: row.finish, card: { prices: row.prices } }, vendor);
+    return sum + (selected.unitPrice == null ? 0 : selected.unitPrice * row.quantity);
+  }, 0);
   return Math.round(total * 100) / 100;
 }
 
 /** Every supported vendor's total for one deck, for comparison and storage. */
 function allVendorValues(deck) {
   const out = {};
-  for (const key of Object.keys(VENDORS)) {
-    out[key] = deckValue(deck, key);
-  }
+  for (const key of Object.keys(VENDORS)) out[key] = deckValue(deck, key);
   return out;
 }
 
@@ -369,6 +418,10 @@ module.exports = {
   fetchDeck,
   deckValue,
   allVendorValues,
+  deckCardDetails,
+  priceCardRow,
+  priceForCard,
+  boardEntries,
   resolveVendor,
   commanderImages,
 };
