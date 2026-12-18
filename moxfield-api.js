@@ -195,9 +195,17 @@ function boardEntries(deck, boardName) {
   const flat = deck?.[boardName];
   const nested = deck?.boards?.[boardName]?.cards;
   const flatCards = flat && typeof flat === 'object' ? (flat.cards || flat) : null;
-  const flatIsPopulated = flatCards && typeof flatCards === 'object' && Object.keys(flatCards).length > 0;
-  const board = flatIsPopulated ? flatCards : nested || flatCards;
-  return Object.values(board && typeof board === 'object' ? board : {});
+  const hasEntries = (value) =>
+    value && typeof value === 'object' && Object.keys(value).length > 0;
+
+  // Moxfield can return both a legacy flattened board and the canonical
+  // boards.<name>.cards collection. The flattened data may represent the
+  // deck's base/default card printing, while the nested board entries retain
+  // the actual printing selected for each slot. Prefer the nested entries
+  // whenever they are populated; use flat data only for older payloads that
+  // do not include a populated nested board.
+  const board = hasEntries(nested) ? nested : hasEntries(flatCards) ? flatCards : {};
+  return Object.values(board);
 }
 
 function finishForEntry(entry = {}) {
