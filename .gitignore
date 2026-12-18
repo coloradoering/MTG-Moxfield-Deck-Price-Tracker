@@ -1,8 +1,18 @@
-credentials.json 
-*.json.bak 
+# Local dependencies and environment
+node_modules/
+.env
+.env.*
+!.env.example
+credentials.json
+*.json.bak
 
-# Database dumps — real price history belongs in the DB, not a public repo.
+# Local database files and backups
 *.dump.gz
 *.dump
 mongodump/
 backup/
+
+# Logs and OS/editor noise
+*.log
+.DS_Store
+Thumbs.db
