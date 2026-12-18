@@ -258,7 +258,7 @@
         }
         .commander-swap-btn:hover { background: rgba(14, 116, 144, .28); border-color: rgba(125, 211, 252, .65); transform: translateY(-1px); }
         .preview-btn {
-            margin-top: 10;
+            margin-top: 10px;
             background: #1e293b;
             color: #94a3b8;
             border: 1px solid #334155;
@@ -1167,17 +1167,7 @@
                     scales: {
                         y: {
                             border: { display: false },
-                            ticks: { color: '#8192aa', padding: 10, callback: v => '
-                }
-            });
-        }
-
-        loadUser();
-        loadVendors().then(loadData);
-    </script>
-</body>
-</html>
- + Number(v).toLocaleString('en-US') },
+                            ticks: { color: '#8192aa', padding: 10, callback: v => '$' + Number(v).toLocaleString('en-US') },
                             grid: { color: 'rgba(100, 116, 139, .16)', drawTicks: false }
                         },
                         x: {
