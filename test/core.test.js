@@ -13,33 +13,90 @@ test('vendor aliases resolve to canonical vendor keys', () => {
   assert.throws(() => api.resolveVendor('not-a-vendor'), /Unknown vendor/);
 });
 
-test('deck value sums quantities across supported boards and excludes basic lands', () => {
+test('deck value includes basic lands and sums quantities across priced boards', () => {
   const deck = {
     mainboard: {
-      cardA: { quantity: 2, card: { prices: { usd: '3.25' } } },
-      cardB: { quantity: 1, card: { prices: { usd: '5.00' }, isBasicLand: true } },
-      cardC: { quantity: 3, card: { prices: { usd: '1.10' } } }
+      cardA: { quantity: 2, finish: 'nonFoil', card: { prices: { usd: 3.25 } } },
+      basic: { quantity: 10, finish: 'nonFoil', card: { type_line: 'Basic Land — Island', prices: { usd: 0.25 } } },
+      cardC: { quantity: 3, card: { prices: { usd: 1.10 } } }
     },
     commanders: {
-      commander: { quantity: 1, card: { prices: { usd: '10.00' } } }
+      commander: { quantity: 1, card: { prices: { usd: 10.00 } } }
     },
     signatureSpells: {
-      spell: { quantity: 1, card: { prices: { usd: '2.50' } } }
+      spell: { quantity: 1, card: { prices: { usd: 2.50 } } }
     }
   };
 
-  assert.equal(api.deckValue(deck, 'tcgplayer'), 22.3);
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 27.3);
 });
 
-test('foil prices are used when available and fall back to regular prices', () => {
+test('finish-specific prices are selected for nonfoil, foil, etched and glossy cards', () => {
   const deck = {
     mainboard: {
-      foil: { quantity: 2, isFoil: true, card: { prices: { usd: '4', usd_foil: '7.50' } } },
-      fallback: { quantity: 1, isFoil: true, card: { prices: { usd: '2' } } }
+      normal: { quantity: 1, finish: 'nonFoil', card: { prices: { usd: 1, usd_foil: 4, usd_etched: 6 } } },
+      foil: { quantity: 2, finish: 'foil', card: { prices: { usd: 1, usd_foil: 4, usd_etched: 6 } } },
+      etched: { quantity: 1, finish: 'etched', card: { prices: { usd: 1, usd_foil: 4, usd_etched: 6 } } },
+      glossy: { quantity: 1, finish: 'glossy', card: { prices: { usd: 1, usd_foil: 4, usd_etched: 6 } } }
     }
   };
 
-  assert.equal(api.deckValue(deck, 'tcgplayer'), 17);
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 19);
+});
+
+test('missing foil or etched prices do not silently fall back to nonfoil', () => {
+  const deck = {
+    mainboard: {
+      foil: { quantity: 2, finish: 'foil', card: { prices: { usd: 4 } } },
+      etched: { quantity: 1, finish: 'etched', card: { prices: { usd: 2 } } },
+      regular: { quantity: 1, finish: 'nonFoil', card: { prices: { usd: 3 } } }
+    }
+  };
+
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 3);
+});
+
+test('deck price settings can exclude commanders and signature spells', () => {
+  const deck = {
+    includeCommandersInPrice: false,
+    includeSignatureSpellsInPrice: false,
+    mainboard: { main: { quantity: 1, card: { prices: { usd: 5 } } } },
+    commanders: { commander: { quantity: 1, card: { prices: { usd: 10 } } } },
+    signatureSpells: { spell: { quantity: 1, card: { prices: { usd: 2 } } } }
+  };
+
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 5);
+});
+
+test('nested Moxfield boards and card printing details are preserved', () => {
+  const deck = {
+    boards: {
+      mainboard: {
+        cards: {
+          printing: {
+            quantity: 2,
+            finish: 'etched',
+            card: {
+              name: 'Test Card',
+              set: 'abc',
+              set_name: 'Alpha Beta',
+              cn: '123',
+              type_line: 'Artifact',
+              prices: { usd: 1, usd_etched: 7 }
+            }
+          }
+        }
+      }
+    }
+  };
+
+  const rows = api.deckCardDetails(deck);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].name, 'Test Card');
+  assert.equal(rows[0].set, 'abc');
+  assert.equal(rows[0].collectorNumber, '123');
+  assert.equal(rows[0].finish, 'etched');
+  assert.equal(api.priceCardRow(rows[0], 'tcgplayer').lineTotal, 14);
 });
 
 test('missing and malformed card prices do not poison a deck total', () => {
