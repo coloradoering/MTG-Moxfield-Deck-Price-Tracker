@@ -1,3 +1,5 @@
+require('./env');
+
 /**
  * Take one price snapshot of every deck owned by a Moxfield user.
  *
