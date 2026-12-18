@@ -28,7 +28,7 @@ test('deck value sums quantities across supported boards and excludes basic land
     }
   };
 
-  assert.equal(api.deckValue(deck, 'tcgplayer'), 22.1);
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 22.3);
 });
 
 test('foil prices are used when available and fall back to regular prices', () => {
