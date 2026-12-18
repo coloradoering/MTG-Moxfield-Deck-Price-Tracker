@@ -184,6 +184,32 @@ test('missing TCGplayer foil price hydrates from the exact Scryfall printing', a
   assert.equal(row.priceSources.usd_foil, 'scryfall-exact-printing');
 });
 
+test('etched fallback prefers the dedicated TCGplayer etched product ID', async () => {
+  const deck = {
+    mainboard: {
+      etched: {
+        quantity: 1,
+        finish: 'etched',
+        card: {
+          name: 'Test Card',
+          tcgplayer_id: 100,
+          tcgplayer_etched_id: 200,
+          prices: { usd: 3.00 }
+        }
+      }
+    }
+  };
+  let requestedUrl = '';
+  await api.hydrateMissingTcgplayerPrices(deck, {
+    fetchImpl: async (url) => {
+      requestedUrl = url;
+      return { ok: true, json: async () => ({ prices: { usd_etched: '9.50' } }) };
+    }
+  });
+  assert.match(requestedUrl, /\/cards\/tcgplayer\/200$/);
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 9.5);
+});
+
 test('deck colours are deterministic and valid palette hex values', () => {
   const first = colorFor('Test Deck');
   assert.equal(colorFor('Test Deck'), first);
