@@ -124,7 +124,7 @@ Log into Moxfield in that browser window if needed, then leave it open.
 npm install
 ```
 
-> Note: `node_modules/` is currently committed to this repo. You can skip this step unless you're changing dependencies.
+> Note: Local dependencies are ignored by Git. Run `npm install` after cloning.
 
 ### 4. Take a snapshot
 
@@ -176,6 +176,8 @@ A deck that fails is listed under `missing` in the snapshot and reported in the 
 ```bash
 npm start          # runs server.js
 ```
+
+Run the automated core-logic checks with `npm test`. These tests do not require MongoDB, Chrome, or a Moxfield login.
 
 Open <http://localhost:3000>.
 
@@ -231,7 +233,7 @@ Everything is environment-driven; no source edits needed.
 
 ## Status
 
-Working tool, no tests, no CI. `node_modules/` is committed, `.gitignore` covers only `credentials.json` and `*.json.bak`.
+Core pricing and colour logic have automated tests (`npm test`). Live integration still requires a logged-in visible Chrome session and MongoDB. `node_modules/` should not be committed; `.gitignore` excludes local dependencies and environment files.
 
 Known rough edges:
 
