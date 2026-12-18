@@ -774,9 +774,7 @@
             const tbody = document.createElement('tbody');
             for (const row of displayRows) {
                 const tr = document.createElement('tr');
-                const displayName = row.flavorName
-                    ? row.flavorName + ' (' + row.name + ')'
-                    : row.name;
+                const displayName = row.displayName || row.name;
                 const values = [
                     displayName,
                     '×' + row.quantity,
