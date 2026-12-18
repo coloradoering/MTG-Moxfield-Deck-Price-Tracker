@@ -226,15 +226,13 @@ function priceForCard(cardOrEntry, vendor = DEFAULT_VENDOR) {
   };
 }
 
+const CARD_BOARDS = [
+  'mainboard', 'commanders', 'signatureSpells', 'sideboard', 'maybeboard',
+  'companions', 'attractions', 'contraptions', 'planes', 'schemes', 'stickers',
+];
+
 function deckBoardsForPricing(deck) {
-  const boards = [{ name: 'mainboard', entries: boardEntries(deck, 'mainboard') }];
-  if (deck?.includeCommandersInPrice !== false) {
-    boards.push({ name: 'commanders', entries: boardEntries(deck, 'commanders') });
-  }
-  if (deck?.includeSignatureSpellsInPrice !== false) {
-    boards.push({ name: 'signatureSpells', entries: boardEntries(deck, 'signatureSpells') });
-  }
-  return boards;
+  return CARD_BOARDS.map((name) => ({ name, entries: boardEntries(deck, name) }));
 }
 
 /** All card rows with exact printing identity and raw vendor prices for the UI. */
@@ -277,7 +275,11 @@ function priceCardRow(row, vendor = DEFAULT_VENDOR) {
  * price fields are mandatory so a foil or etched card is never valued as nonfoil.
  */
 function deckValue(deck, vendor = DEFAULT_VENDOR) {
-  const total = deckCardDetails(deck).reduce((sum, row) => {
+  const total = deckCardDetails(deck).filter((row) => {
+    if (row.board === 'commanders' && deck?.includeCommandersInPrice === false) return false;
+    if (row.board === 'signatureSpells' && deck?.includeSignatureSpellsInPrice === false) return false;
+    return row.board === 'mainboard' || row.board === 'commanders' || row.board === 'signatureSpells';
+  }).reduce((sum, row) => {
     const selected = priceForCard({ finish: row.finish, card: { prices: row.prices } }, vendor);
     return sum + (selected.unitPrice == null ? 0 : selected.unitPrice * row.quantity);
   }, 0);
