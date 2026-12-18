@@ -199,7 +199,7 @@ The server opens and closes a MongoDB connection per request. Fine for a local s
 
 ## Configuration
 
-Everything is environment-driven; no source edits needed.
+Everything is environment-driven; no source edits needed. Copy `.env.example` to `.env`; the app loads it automatically. Existing environment variables override `.env` values. The dashboard binds to `127.0.0.1` by default so it is not exposed to your local network.
 
 | Variable | Default | Used by |
 |---|---|---|
@@ -208,6 +208,7 @@ Everything is environment-driven; no source edits needed.
 | `DB_NAME` | `moxfield_tracker` | all scripts |
 | `CHROME_URL` | `http://localhost:9222` | `run.js` |
 | `PORT` | `3000` | `server.js` |
+| `HOST` | `127.0.0.1` | `server.js` — dashboard bind address; use `0.0.0.0` only when LAN access is intentional |
 
 `run.js` also accepts `--user <name>` and `--all-formats`. The flag wins over `MOXFIELD_USER`.
 
@@ -233,7 +234,7 @@ Everything is environment-driven; no source edits needed.
 
 ## Status
 
-Core pricing and colour logic have automated tests (`npm test`). Live integration still requires a logged-in visible Chrome session and MongoDB. `node_modules/` should not be committed; `.gitignore` excludes local dependencies and environment files.
+Core pricing and colour logic have automated tests (`npm test`). Live integration still requires a logged-in visible Chrome session and MongoDB. `node_modules/` is removed from the repair branch and excluded by `.gitignore`; run `npm ci` after cloning.
 
 Known rough edges:
 
