@@ -116,3 +116,44 @@ test('deck colours are deterministic and valid palette hex values', () => {
   assert.equal(colorFor('Test Deck'), first);
   assert.match(first, /^#[0-9a-f]{6}$/i);
 });
+
+
+test('nested commander boards are used when flat commander board is empty', () => {
+  const deck = {
+    commanders: {},
+    boards: {
+      commanders: {
+        cards: {
+          first: { quantity: 1, card: { name: 'First Partner' } },
+          second: { quantity: 1, card: { name: 'Second Partner' } }
+        }
+      }
+    }
+  };
+  assert.equal(api.boardEntries(deck, 'commanders').length, 2);
+  assert.deepEqual(
+    api.deckCardDetails(deck).filter((row) => row.board === 'commanders').map((row) => row.name),
+    ['First Partner', 'Second Partner']
+  );
+});
+
+test('commander image lookup includes every commander on a nested board', async () => {
+  const deck = {
+    commanders: {},
+    boards: {
+      commanders: {
+        cards: {
+          first: { card: { id: 'first-id' } },
+          second: { card: { id: 'second-id' } }
+        }
+      }
+    }
+  };
+  const page = {
+    evaluate: async (_fn, names) => `https://assets.moxfield.net/cards/${names[0]}`
+  };
+  const images = await api.commanderImages(page, deck);
+  assert.equal(images.length, 2);
+  assert.ok(images[0].includes('first-id'));
+  assert.ok(images[1].includes('second-id'));
+});
