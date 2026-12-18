@@ -264,6 +264,7 @@ function deckCardDetails(deck) {
         uniqueCardId: card.uniqueCardId || entry.uniqueCardId || '',
         scryfallId: card.scryfall_id || card.scryfallId || '',
         tcgplayerId: card.tcgplayer_id || card.tcgplayerId || null,
+        tcgplayerEtchedId: card.tcgplayer_etched_id || card.tcgplayerEtchedId || null,
         flavorName: card.flavor_name || card.flavorName || '',
         defaultFinish: card.defaultFinish || '',
         finish,
