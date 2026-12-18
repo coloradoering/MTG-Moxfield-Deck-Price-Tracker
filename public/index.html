@@ -708,11 +708,12 @@
             const button = document.getElementById('deleteDateBtn');
             const dates = allHistory.map((snapshot) => String(snapshot.date || '').slice(0, 10))
                 .filter((date) => /^\\d{4}-\\d{2}-\\d{2}$/.test(date)).sort();
-            input.min = dates[0] || '';
-            input.max = dates[dates.length - 1] || '';
-            if (!input.value || (input.min && input.value < input.min) || (input.max && input.value > input.max)) {
-                input.value = dates[dates.length - 1] || '';
-            }
+            // Don't cap the picker at the newest saved snapshot. A user may need
+            // to select today even when today's snapshot is the newest/only one
+            // that has not yet been loaded, or when they want to check an empty day.
+            input.removeAttribute('min');
+            input.removeAttribute('max');
+            if (!input.value && dates.length) input.value = dates[dates.length - 1];
             button.disabled = dates.length === 0;
         }
 
