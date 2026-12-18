@@ -600,13 +600,25 @@
 
         function renderDeckCards(latest, previous) {
             const sorted = Object.entries(latest.prices)
-                .filter(([, v]) => v > 0)
-                .sort((a, b) => b[1] - a[1]);
+                .filter(([, value]) => value > 0)
+                .map(([name, price]) => {
+                    const previousPrice = previous && Number(previous.prices?.[name]) > 0
+                        ? Number(previous.prices[name]) : null;
+                    const change = previousPrice == null ? null : price - previousPrice;
+                    return { name, price, change };
+                })
+                .sort((a, b) => {
+                    const aChanged = a.change != null && Math.abs(a.change) >= 0.005;
+                    const bChanged = b.change != null && Math.abs(b.change) >= 0.005;
+                    if (aChanged !== bChanged) return aChanged ? -1 : 1;
+                    if (aChanged && bChanged) return Math.abs(b.change) - Math.abs(a.change);
+                    return b.price - a.price;
+                });
 
             const grid = document.getElementById('deckGrid');
             grid.innerHTML = '';
 
-            for (const [name, price] of sorted) {
+            for (const { name, price, change } of sorted) {
                 const deckInfo = allDecks.find(d => d.name === name);
                 const color = deckInfo ? deckInfo.color : '#94a3b8';
                 const deckUrl = deckInfo ? deckInfo.url : null;
@@ -643,13 +655,13 @@
                 card.appendChild(nameDiv);
                 card.appendChild(priceDiv);
 
-                if (previous && previous.prices[name] > 0) {
-                    const diff = price - previous.prices[name];
-                    const pct = ((diff / previous.prices[name]) * 100).toFixed(2);
-                    const sign = diff >= 0 ? '+' : '';
+                if (change != null) {
+                    const previousPrice = previous.prices[name];
+                    const pct = previousPrice > 0 ? ((change / previousPrice) * 100).toFixed(2) : '0.00';
+                    const sign = change >= 0 ? '+' : '';
                     const changeDiv = document.createElement('div');
-                    changeDiv.className = 'deck-change ' + (diff >= 0 ? 'positive' : 'negative');
-                    changeDiv.textContent = `${sign}$${diff.toFixed(2)} (${sign}${pct}%)`;
+                    changeDiv.className = 'deck-change ' + (change >= 0 ? 'positive' : 'negative');
+                    changeDiv.textContent = `${sign}$${change.toFixed(2)} (${sign}${pct}%)`;
                     card.appendChild(changeDiv);
                 }
 
@@ -661,7 +673,7 @@
                 if (!pricesBtn.disabled) {
                     pricesBtn.addEventListener('click', (e) => {
                         e.stopPropagation();
-                        openCardPrices(name, cardRows, price);
+                        openCardPrices(name, cardRows, price, previous?.cards?.[name] || []);
                     });
                 } else {
                     pricesBtn.title = 'Run Refresh prices to save individual card details.';
@@ -719,11 +731,30 @@
             btn.textContent = names.length > 0 && names.every((name) => hiddenDecks.has(name)) ? 'Show All' : 'Hide All';
         }
 
-        function openCardPrices(name, rows, deckTotal) {
+        function openCardPrices(name, rows, deckTotal, previousRows = []) {
             activeCardDeck = name;
             document.getElementById('cardPricesTitle').textContent = name + ' — Card Breakdown';
             const body = document.getElementById('cardPricesBody');
             body.innerHTML = '';
+
+            const cardKey = (row) => [row.board, row.name, row.set, row.collectorNumber, row.finish].join('|');
+            const previousByKey = new Map(previousRows.map(row => [cardKey(row), row]));
+            const displayRows = rows.map(row => {
+                const previousRow = previousByKey.get(cardKey(row));
+                const currentPrice = row.lineTotal == null ? null : Number(row.lineTotal);
+                const previousPrice = previousRow?.lineTotal == null ? null : Number(previousRow.lineTotal);
+                return {
+                    ...row,
+                    change: currentPrice == null || previousPrice == null ? null : currentPrice - previousPrice
+                };
+            }).sort((a, b) => {
+                const aChanged = a.change != null && Math.abs(a.change) >= 0.005;
+                const bChanged = b.change != null && Math.abs(b.change) >= 0.005;
+                if (aChanged !== bChanged) return aChanged ? -1 : 1;
+                if (aChanged && bChanged) return Math.abs(b.change) - Math.abs(a.change);
+                return (a.name || '').localeCompare(b.name || '');
+            });
+
             const pricedTotal = rows.reduce((sum, row) => {
                 const amount = Number(row.lineTotal);
                 return sum + (row.lineTotal != null && Number.isFinite(amount) ? amount : 0);
@@ -731,25 +762,26 @@
             const missing = rows.filter(row => row.lineTotal == null).length;
             const summary = document.createElement('div');
             summary.className = 'card-modal-summary';
-            summary.textContent = rows.length + ' card entries · ' + missing + ' entries missing a finish price';
+            summary.textContent = rows.length + ' card entries · ' + missing + ' missing prices · changes compare with previous scrape';
             body.appendChild(summary);
+
             const table = document.createElement('table');
             table.className = 'card-price-table';
-            table.innerHTML = '<thead><tr><th>Card</th><th>Printing</th><th>Finish</th><th>Qty</th><th>Line total</th></tr></thead>';
+            table.innerHTML = '<thead><tr><th>Card</th><th>Qty</th><th>Price</th><th>Change</th></tr></thead>';
             const tbody = document.createElement('tbody');
-            for (const row of [...rows].sort((a, b) => a.name.localeCompare(b.name))) {
+            for (const row of displayRows) {
                 const tr = document.createElement('tr');
                 const values = [
                     row.name,
-                    [row.setName || row.set || '—', row.collectorNumber ? '#' + row.collectorNumber : ''].filter(Boolean).join(' '),
-                    row.finish || '—',
                     '×' + row.quantity,
-                    row.lineTotal == null ? 'No finish price' : '$' + Number(row.lineTotal).toFixed(2)
+                    row.lineTotal == null ? 'No price' : '$' + Number(row.lineTotal).toFixed(2),
+                    row.change == null ? '—' : (row.change >= 0 ? '+' : '−') + '$' + Math.abs(row.change).toFixed(2)
                 ];
                 values.forEach((value, index) => {
                     const td = document.createElement('td');
                     td.textContent = value;
-                    if (index === 4 && row.lineTotal == null) td.className = 'muted';
+                    if (index === 2 && row.lineTotal == null) td.className = 'muted';
+                    if (index === 3 && row.change != null) td.className = row.change >= 0 ? 'positive' : 'negative';
                     tr.appendChild(td);
                 });
                 tbody.appendChild(tr);
