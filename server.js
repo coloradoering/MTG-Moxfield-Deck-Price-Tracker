@@ -397,7 +397,7 @@ app.get('/api/chrome', async (req, res) => {
 
 app.post('/api/scrub', async (req, res) => {
   const { date } = req.body || {};
-  if (!date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) ||
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       Number.isNaN(Date.parse(`${date}T00:00:00Z`)) ||
       new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) {
     return res.status(400).json({ error: 'Invalid date. Use a real calendar date in YYYY-MM-DD format.' });
