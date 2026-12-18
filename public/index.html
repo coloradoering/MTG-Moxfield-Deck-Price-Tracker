@@ -62,6 +62,29 @@
         .btn:hover { background: #334155; border-color: #475569; }
         .btn.primary { background: #38bdf8; color: #0b1220; border-color: #38bdf8; font-weight: 600; }
         .btn.primary:hover { background: #7dd3fc; }
+        .btn.danger { width: 100%; background: #7f1d1d; border-color: #991b1b; color: #fee2e2; }
+        .btn.danger:hover { background: #991b1b; border-color: #ef4444; }
+        .delete-menu { position: relative; }
+        .delete-menu > summary { list-style: none; cursor: pointer; user-select: none; }
+        .delete-menu > summary::-webkit-details-marker { display: none; }
+        .delete-menu[open] > summary { border-color: #64748b; }
+        .delete-popover {
+            position: absolute; z-index: 30; top: calc(100% + 8px); right: 0;
+            width: 250px; padding: 14px; border-radius: 10px;
+            background: #131c2e; border: 1px solid #334155;
+            box-shadow: 0 16px 36px rgba(0,0,0,.45);
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .delete-popover label { color: #94a3b8; font-size: .78rem; }
+        .delete-popover input {
+            width: 100%; min-width: 0; color: #e2e8f0; background: #0b1220;
+            border: 1px solid #334155; border-radius: 7px; padding: 9px;
+            font: inherit; color-scheme: dark;
+        }
+        .delete-popover input:focus { outline: none; border-color: #38bdf8; }
+        @media (max-width: 600px) {
+            .delete-popover { right: 0; width: min(250px, calc(100vw - 48px)); }
+        }
 
         .stats {
             display: grid;
@@ -352,6 +375,14 @@
                     <option value="tcgplayer">TCGplayer</option>
                 </select>
                 <button class="btn" onclick="toggleAll()" id="toggleAllBtn">Hide All</button>
+                <details class="delete-menu" id="deleteMenu">
+                    <summary class="btn ghost">🗑 Delete a day</summary>
+                    <div class="delete-popover">
+                        <label for="deleteDate">Choose a snapshot date</label>
+                        <input type="date" id="deleteDate">
+                        <button class="btn danger" id="deleteDateBtn" onclick="deleteSelectedDay()">Delete selected day</button>
+                    </div>
+                </details>
                 <button class="btn" onclick="loadData()" title="Re-read the data already in the database">🔄 Reload</button>
             </div>
         </header>
@@ -582,6 +613,7 @@
                 if (!decksRes.ok) throw new Error(deckBody.error || 'Could not load tracked decks');
                 allHistory = Array.isArray(historyBody) ? historyBody : [];
                 allDecks = Array.isArray(deckBody) ? deckBody : deckBody.decks || [];
+                updateDeleteCalendar();
                 const deckSource = deckBody.source || 'registry';
 
                 if (allHistory.length === 0) {
@@ -607,6 +639,57 @@
                 console.error('Error loading data:', err);
                 document.getElementById('lastUpdated').textContent = `Could not load dashboard data: ${err.message}`;
                 setStatus(err.message, 'error');
+            }
+        }
+
+        function updateDeleteCalendar() {
+            const input = document.getElementById('deleteDate');
+            const button = document.getElementById('deleteDateBtn');
+            const dates = allHistory.map((snapshot) => String(snapshot.date || '').slice(0, 10))
+                .filter((date) => /^\\d{4}-\\d{2}-\\d{2}$/.test(date)).sort();
+            input.min = dates[0] || '';
+            input.max = dates[dates.length - 1] || '';
+            if (!input.value || (input.min && input.value < input.min) || (input.max && input.value > input.max)) {
+                input.value = dates[dates.length - 1] || '';
+            }
+            button.disabled = dates.length === 0;
+        }
+
+        async function deleteSelectedDay() {
+            const input = document.getElementById('deleteDate');
+            const date = input.value;
+            if (!date) {
+                setStatus('Choose a date to delete.', 'error');
+                return;
+            }
+            const snapshotsOnDate = allHistory.filter((snapshot) =>
+                String(snapshot.date || '').startsWith(date)
+            ).length;
+            if (!snapshotsOnDate) {
+                setStatus(`No saved snapshots found for ${date}.`, 'error');
+                return;
+            }
+            if (!confirm(`Delete all ${snapshotsOnDate} price entr${snapshotsOnDate === 1 ? 'y' : 'ies'} for ${date}? This cannot be undone.`)) {
+                return;
+            }
+
+            const button = document.getElementById('deleteDateBtn');
+            button.disabled = true;
+            try {
+                const response = await fetch('/api/scrub', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ date }),
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Could not delete that day.');
+                document.getElementById('deleteMenu').open = false;
+                setStatus(`Deleted ${result.deleted} price entr${result.deleted === 1 ? 'y' : 'ies'} for ${date}.`, 'success');
+                await loadData();
+            } catch (error) {
+                setStatus(error.message, 'error');
+            } finally {
+                button.disabled = false;
             }
         }
 
