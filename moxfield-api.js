@@ -216,19 +216,31 @@ function finishForEntry(entry = {}) {
 }
 
 /**
- * Resolve the exact finish-specific Moxfield price field. Glossy has no distinct
- * vendor field in Moxfield's price payload, so its displayed estimate uses foil.
- * Missing foil/etched prices stay missing; they are never silently priced as nonfoil.
+ * Match the price shown by Moxfield's deck table. Use the finish-specific
+ * vendor field when it exists; when Moxfield has no value for that finish,
+ * its page displays the base vendor price instead (for example, a foil row
+ * can display `usd` when `usd_foil` is absent). Keep the
+ * actual finish on the row, but report which price field supplied the value.
  */
 function priceForCard(cardOrEntry, vendor = DEFAULT_VENDOR) {
   const key = resolveVendor(vendor);
   const entry = cardOrEntry?.card ? cardOrEntry : { card: cardOrEntry };
   const card = entry.card || {};
   const finish = finishForEntry(entry);
+  const baseField = VENDORS[key].field;
   const suffix = finish === 'nonfoil' ? '' : finish === 'glossy' ? '_foil' : `_${finish}`;
-  const field = `${VENDORS[key].field}${suffix}`;
-  const raw = card.prices?.[field];
-  const value = raw == null || raw === '' ? NaN : Number(raw);
+  let field = `${baseField}${suffix}`;
+  let raw = card.prices?.[field];
+  let value = raw == null || raw === '' ? NaN : Number(raw);
+
+  // Moxfield's visible deck row falls back to the base vendor price when
+  // the selected finish has no separately supplied price.
+  if ((!Number.isFinite(value) || value < 0) && field !== baseField) {
+    field = baseField;
+    raw = card.prices?.[field];
+    value = raw == null || raw === '' ? NaN : Number(raw);
+  }
+
   return {
     finish,
     priceField: field,
@@ -285,72 +297,6 @@ function deckCardDetails(deck) {
  * TCGplayer USD market prices by finish. Existing Moxfield values always win.
  * No name-based lookup or nonfoil-to-foil substitution is performed.
  */
-const scryfallPriceCache = new Map();
-
-async function hydrateMissingTcgplayerPrices(deck, { fetchImpl = globalThis.fetch } = {}) {
-  if (typeof fetchImpl !== 'function') {
-    return { checked: 0, hydrated: 0, unavailable: 0 };
-  }
-
-  const candidates = [];
-  for (const { entries } of deckBoardsForPricing(deck)) {
-    for (const entry of entries) {
-      const card = entry.card || {};
-      const finish = finishForEntry(entry);
-      const field = finish === 'nonfoil' ? 'usd' : finish === 'glossy' ? 'usd_foil' : `usd_${finish}`;
-      const raw = card.prices?.[field];
-      const current = raw == null || raw === '' ? NaN : Number(raw);
-      const scryfallId = card.scryfall_id || card.scryfallId;
-      const tcgplayerId = card.tcgplayer_id || card.tcgplayerId;
-      const tcgplayerEtchedId = card.tcgplayer_etched_id || card.tcgplayerEtchedId;
-      const exactTcgplayerId = finish === 'etched' && tcgplayerEtchedId ? tcgplayerEtchedId : tcgplayerId;
-      const lookup = exactTcgplayerId && finish === 'etched'
-        ? { cacheKey: `tcgplayer:${exactTcgplayerId}`, path: `/cards/tcgplayer/${encodeURIComponent(exactTcgplayerId)}` }
-        : scryfallId
-          ? { cacheKey: `scryfall:${scryfallId}`, path: `/cards/${encodeURIComponent(scryfallId)}` }
-          : exactTcgplayerId
-            ? { cacheKey: `tcgplayer:${exactTcgplayerId}`, path: `/cards/tcgplayer/${encodeURIComponent(exactTcgplayerId)}` }
-            : null;
-      if (Number.isFinite(current) && current >= 0) continue;
-      if (!lookup) continue;
-      candidates.push({ card, field, ...lookup });
-    }
-  }
-
-  let hydrated = 0;
-  let unavailable = 0;
-  for (const item of candidates) {
-    let prices = scryfallPriceCache.get(item.cacheKey);
-    if (prices === undefined) {
-      try {
-        const response = await fetchImpl(`https://api.scryfall.com${item.path}`, {
-          headers: { 'User-Agent': 'MTG-Moxfield-Deck-Price-Tracker/1.0', Accept: 'application/json' },
-        });
-        if (!response.ok) throw new Error(`Scryfall returned HTTP ${response.status}`);
-        const data = await response.json();
-        prices = data?.prices || null;
-      } catch {
-        prices = null;
-      }
-      scryfallPriceCache.set(item.cacheKey, prices);
-      // Stay comfortably below Scryfall's published request-rate guidance.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-
-    const value = prices?.[item.field];
-    const numeric = value == null || value === '' ? NaN : Number(value);
-    if (Number.isFinite(numeric) && numeric >= 0) {
-      item.card.prices = { ...(item.card.prices || {}), [item.field]: numeric };
-      item.card.priceSources = { ...(item.card.priceSources || {}), [item.field]: 'scryfall-exact-printing' };
-      hydrated += 1;
-    } else {
-      unavailable += 1;
-    }
-  }
-
-  return { checked: candidates.length, hydrated, unavailable };
-}
-
 /** Add selected-vendor unit and extended prices to a stored card row. */
 function priceCardRow(row, vendor = DEFAULT_VENDOR) {
   const selected = priceForCard({ finish: row.finish, card: { prices: row.prices } }, vendor);
@@ -520,7 +466,6 @@ module.exports = {
   deckCardDetails,
   priceCardRow,
   priceForCard,
-  hydrateMissingTcgplayerPrices,
   boardEntries,
   resolveVendor,
   commanderImages,
