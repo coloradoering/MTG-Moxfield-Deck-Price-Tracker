@@ -56,16 +56,32 @@ test('missing finish-specific prices fall back to the base vendor price shown by
   assert.equal(api.deckValue(deck, 'tcgplayer'), 13);
 });
 
-test('deck price settings can exclude commanders and signature spells', () => {
+test('tracker always includes commanders but still respects signature-spell exclusion', () => {
   const deck = {
     includeCommandersInPrice: false,
     includeSignatureSpellsInPrice: false,
     mainboard: { main: { quantity: 1, card: { prices: { usd: 5 } } } },
-    commanders: { commander: { quantity: 1, card: { prices: { usd: 10 } } } },
+    commanders: {
+      commander: {
+        quantity: 1,
+        finish: 'nonFoil',
+        card: {
+          name: 'Inalla, Archmage Ritualist',
+          flavor_name: 'Kuja, Mage Manufacturer',
+          prices: { usd: 1.82 }
+        }
+      }
+    },
     signatureSpells: { spell: { quantity: 1, card: { prices: { usd: 2 } } } }
   };
 
-  assert.equal(api.deckValue(deck, 'tcgplayer'), 5);
+  // The Moxfield flag must not suppress a commander from this tracker.
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 6.82);
+
+  const commanderRow = api.deckCardDetails(deck).find((row) => row.board === 'commanders');
+  assert.ok(commanderRow);
+  assert.equal(commanderRow.displayName, 'Kuja, Mage Manufacturer');
+  assert.equal(api.priceCardRow(commanderRow, 'tcgplayer').lineTotal, 1.82);
 });
 
 test('nested Moxfield boards and card printing details are preserved', () => {
