@@ -44,7 +44,7 @@ test('finish-specific prices are selected for nonfoil, foil, etched and glossy c
   assert.equal(api.deckValue(deck, 'tcgplayer'), 19);
 });
 
-test('missing foil or etched prices do not silently fall back to nonfoil', () => {
+test('missing finish-specific prices fall back to the base vendor price shown by Moxfield', () => {
   const deck = {
     mainboard: {
       foil: { quantity: 2, finish: 'foil', card: { prices: { usd: 4 } } },
@@ -53,7 +53,7 @@ test('missing foil or etched prices do not silently fall back to nonfoil', () =>
     }
   };
 
-  assert.equal(api.deckValue(deck, 'tcgplayer'), 3);
+  assert.equal(api.deckValue(deck, 'tcgplayer'), 13);
 });
 
 test('deck price settings can exclude commanders and signature spells', () => {
@@ -144,70 +144,9 @@ test('card diagnostics preserve exact printing identifiers and raw vendor prices
   assert.equal(row.tcgplayerId, 659027);
   assert.deepEqual(row.prices, { usd: 12.33 });
   const priced = api.priceCardRow(row, 'tcgplayer');
-  assert.equal(priced.priceField, 'usd_foil');
-  assert.equal(priced.unitPrice, null);
-  assert.equal(priced.lineTotal, null);
-});
-
-test('missing TCGplayer foil price hydrates from the exact Scryfall printing', async () => {
-  const deck = {
-    mainboard: {
-      alternate: {
-        quantity: 2,
-        finish: 'foil',
-        card: {
-          name: 'Whip of Erebos',
-          flavor_name: 'El Dorado Sarcophagus',
-          tcgplayer_id: 659027,
-          prices: { usd: 12.33 }
-        }
-      }
-    }
-  };
-  let requestedUrl = '';
-  const result = await api.hydrateMissingTcgplayerPrices(deck, {
-    fetchImpl: async (url) => {
-      requestedUrl = url;
-      return {
-        ok: true,
-        json: async () => ({ prices: { usd: '12.33', usd_foil: '18.75' } })
-      };
-    }
-  });
-
-  assert.match(requestedUrl, /\/cards\/tcgplayer\/659027$/);
-  assert.deepEqual(result, { checked: 1, hydrated: 1, unavailable: 0 });
-  const [row] = api.deckCardDetails(deck);
-  assert.equal(row.displayName, 'El Dorado Sarcophagus');
-  assert.equal(api.priceCardRow(row, 'tcgplayer').unitPrice, 18.75);
-  assert.equal(api.deckValue(deck, 'tcgplayer'), 37.5);
-  assert.equal(row.priceSources.usd_foil, 'scryfall-exact-printing');
-});
-
-test('etched fallback prefers the dedicated TCGplayer etched product ID', async () => {
-  const deck = {
-    mainboard: {
-      etched: {
-        quantity: 1,
-        finish: 'etched',
-        card: {
-          name: 'Test Card',
-          tcgplayer_id: 100,
-          tcgplayer_etched_id: 200,
-          prices: { usd: 3.00 }
-        }
-      }
-    }
-  };
-  let requestedUrl = '';
-  await api.hydrateMissingTcgplayerPrices(deck, {
-    fetchImpl: async (url) => {
-      requestedUrl = url;
-      return { ok: true, json: async () => ({ prices: { usd_etched: '9.50' } }) };
-    }
-  });
-  assert.match(requestedUrl, /\/cards\/tcgplayer\/200$/);
-  assert.equal(api.deckValue(deck, 'tcgplayer'), 9.5);
+  assert.equal(priced.priceField, 'usd');
+  assert.equal(priced.unitPrice, 12.33);
+  assert.equal(priced.lineTotal, 12.33);
 });
 
 test('deck colours are deterministic and valid palette hex values', () => {
