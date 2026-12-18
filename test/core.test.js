@@ -272,7 +272,7 @@ test('deck total reconciles to rounded included card line totals', () => {
     ['mainboard', 'commanders', 'signatureSpells'].includes(row.board)
   );
   const rowTotal = rows.reduce((sum, row) => sum + (api.priceCardRow(row, 'tcgplayer').lineTotal || 0), 0);
-  assert.equal(api.deckValue(deck, 'tcgplayer'), rowTotal);
+  assert.equal(api.deckValue(deck, 'tcgplayer'), Math.round(rowTotal * 100) / 100);
 });
 
 
