@@ -111,6 +111,44 @@ test('missing and malformed card prices do not poison a deck total', () => {
   assert.equal(api.deckValue(deck, 'tcgplayer'), 2.48);
 });
 
+test('card diagnostics preserve exact printing identifiers and raw vendor prices', () => {
+  const deck = {
+    mainboard: {
+      print: {
+        quantity: 1,
+        finish: 'foil',
+        card: {
+          id: 'moxfield-card-id',
+          uniqueCardId: 'entry-id',
+          scryfall_id: 'scryfall-id',
+          tcgplayer_id: 659027,
+          flavor_name: 'El Dorado Sarcophagus',
+          defaultFinish: 'nonFoil',
+          name: 'Whip of Erebos',
+          set: 'sld',
+          set_name: 'Secret Lair Drop',
+          cn: '2218',
+          prices: { usd: 12.33 }
+        }
+      }
+    }
+  };
+  const [row] = api.deckCardDetails(deck);
+  assert.equal(row.name, 'Whip of Erebos');
+  assert.equal(row.flavorName, 'El Dorado Sarcophagus');
+  assert.equal(row.set, 'sld');
+  assert.equal(row.collectorNumber, '2218');
+  assert.equal(row.moxfieldCardId, 'moxfield-card-id');
+  assert.equal(row.uniqueCardId, 'entry-id');
+  assert.equal(row.scryfallId, 'scryfall-id');
+  assert.equal(row.tcgplayerId, 659027);
+  assert.deepEqual(row.prices, { usd: 12.33 });
+  const priced = api.priceCardRow(row, 'tcgplayer');
+  assert.equal(priced.priceField, 'usd_foil');
+  assert.equal(priced.unitPrice, null);
+  assert.equal(priced.lineTotal, null);
+});
+
 test('deck colours are deterministic and valid palette hex values', () => {
   const first = colorFor('Test Deck');
   assert.equal(colorFor('Test Deck'), first);
