@@ -1,3 +1,5 @@
+require('./env');
+
 /**
  * Moxfield data access, executed inside the user's own Chrome session.
  *
