@@ -194,7 +194,9 @@ function resolveVendor(name) {
 function boardEntries(deck, boardName) {
   const flat = deck?.[boardName];
   const nested = deck?.boards?.[boardName]?.cards;
-  const board = flat && typeof flat === 'object' ? (flat.cards || flat) : nested;
+  const flatCards = flat && typeof flat === 'object' ? (flat.cards || flat) : null;
+  const flatIsPopulated = flatCards && typeof flatCards === 'object' && Object.keys(flatCards).length > 0;
+  const board = flatIsPopulated ? flatCards : nested || flatCards;
   return Object.values(board && typeof board === 'object' ? board : {});
 }
 
@@ -250,7 +252,7 @@ function deckCardDetails(deck) {
         setName: card.set_name || card.setName || '',
         collectorNumber: card.cn || card.collector_number || card.collectorNumber || '',
         finish,
-        isBasicLand: /\\bbasic\\s+land\\b/i.test(card.type_line || '') || Boolean(card.isBasicLand || card.isBasic),
+        isBasicLand: /\bbasic\s+land\b/i.test(card.type_line || '') || Boolean(card.isBasicLand || card.isBasic),
         prices: card.prices || {},
       });
     }
@@ -307,7 +309,7 @@ function allVendorValues(deck) {
 async function commanderImages(page, deck) {
   const urls = [];
 
-  for (const entry of Object.values(deck.commanders || {})) {
+  for (const entry of boardEntries(deck, 'commanders')) {
     const card = entry.card || {};
 
     // Candidate IDs, in preference order. A double-faced card's own id often has
