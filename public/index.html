@@ -15,22 +15,42 @@
             padding: 24px;
         }
         .container { max-width: 1500px; margin: auto; }
+        .dashboard-top {
+            padding: 18px 22px 14px; margin-bottom: 24px;
+            border: 1px solid #24344b; border-radius: 16px;
+            background: linear-gradient(135deg, rgba(19, 28, 46, .96), rgba(13, 22, 38, .96));
+            box-shadow: 0 14px 34px rgba(0, 0, 0, .20), inset 0 1px rgba(255,255,255,.025);
+        }
 
         header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 24px;
+            margin-bottom: 14px;
             flex-wrap: wrap;
-            gap: 12px;
+            gap: 16px;
         }
         h1 { color: #38bdf8; font-size: 1.5rem; font-weight: 600; }
         .subtitle { color: #64748b; font-size: 0.85rem; }
 
-        .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-        .track-user { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
-            background: #0f172a; border: 1px solid #1e293b; border-radius: 10px;
-            padding: 12px 14px; margin-bottom: 16px; }
+        .toolbar {
+            display: flex; gap: 7px; align-items: center; flex-wrap: wrap;
+            padding: 7px; border: 1px solid #26364e; border-radius: 11px;
+            background: rgba(7, 15, 28, .55);
+        }
+        .track-user {
+            display: flex; gap: 9px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #263449; padding: 13px 2px 0; margin: 0;
+        }
+        .track-user label { margin-right: 2px; }
+        .track-user input { flex: 0 1 260px; }
+        .track-status { flex: 1 1 180px; min-width: 120px; }
+        @media (max-width: 760px) {
+            body { padding: 14px; }
+            .dashboard-top { padding: 15px; }
+            header { align-items: flex-start; }
+            .toolbar { width: 100%; }
+        }
         .track-user label { font-size: 0.75rem; color: #64748b; text-transform: uppercase;
             letter-spacing: 0.04em; }
         .track-user input { background: #0b1220; border: 1px solid #334155; color: #e2e8f0;
@@ -104,14 +124,23 @@
         .stat-value.negative { color: #f43f5e; }
 
         .chart-card {
-            background: #131c2e;
-            padding: 24px;
-            border-radius: 10px;
-            border: 1px solid #1e293b;
-            margin-bottom: 24px;
+            position: relative; overflow: hidden;
+            background: radial-gradient(ellipse at 12% 0%, rgba(56,189,248,.075), transparent 42%),
+                        linear-gradient(145deg, #151f33, #101a2c 70%);
+            padding: 22px 24px 18px; border-radius: 15px;
+            border: 1px solid #293a54; margin-bottom: 26px;
+            box-shadow: 0 16px 38px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.025);
         }
-        .chart-card h2 { color: #e2e8f0; margin-bottom: 16px; font-size: 1rem; font-weight: 600; }
-        .chart-container { position: relative; height: 560px; width: 100%; }
+        .chart-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+        .chart-card h2 { color: #e2e8f0; font-size: 1.05rem; font-weight: 650; letter-spacing: .01em; }
+        .chart-subtitle { color: #71839d; font-size: .78rem; margin-top: 4px; }
+        .chart-meta { color: #64748b; font-size: .75rem; white-space: nowrap; }
+        .chart-container { position: relative; height: 430px; width: 100%; }
+        @media (max-width: 600px) {
+            .chart-card { padding: 17px 13px 12px; }
+            .chart-container { height: 310px; }
+            .chart-heading { align-items: flex-start; flex-direction: column; }
+        }
 
         .deck-section-header {
             display: flex;
@@ -220,8 +249,16 @@
         .deck-change { font-size: 0.8rem; margin-top: 4px; }
         .deck-change.positive { color: #10b981; }
         .deck-change.negative { color: #f43f5e; }
+        .commander-swap-btn {
+            display: block; width: 100%; margin: -2px 0 10px; padding: 6px 9px;
+            color: #bae6fd; background: rgba(14, 116, 144, .15);
+            border: 1px solid rgba(56, 189, 248, .32); border-radius: 7px;
+            font: inherit; font-size: .72rem; font-weight: 650; letter-spacing: .015em;
+            cursor: pointer; transition: background .16s, border-color .16s, transform .16s;
+        }
+        .commander-swap-btn:hover { background: rgba(14, 116, 144, .28); border-color: rgba(125, 211, 252, .65); transform: translateY(-1px); }
         .preview-btn {
-            margin-top: 10px;
+            margin-top: 10;
             background: #1e293b;
             color: #94a3b8;
             border: 1px solid #334155;
@@ -364,6 +401,7 @@
 </head>
 <body>
     <div class="container">
+        <div class="dashboard-top">
         <header>
             <div>
                 <h1>🎴 Moxfield Deck Tracker</h1>
@@ -394,11 +432,18 @@
             <button class="btn ghost" id="scrapeBtn" onclick="runScrape()" title="Check for Chrome, start it if needed, then re-price the tracked decks">↻ Refresh prices</button>
             <span class="track-status" id="trackStatus"></span>
         </div>
+        </div>
 
         <div class="stats" id="stats"></div>
 
         <div class="chart-card">
-            <h2>📈 Value Trends</h2>
+            <div class="chart-heading">
+                <div>
+                    <h2>📈 Portfolio value</h2>
+                    <p class="chart-subtitle">Deck values over time · select deck cards below to show or hide a line</p>
+                </div>
+                <span class="chart-meta" id="chartMeta"></span>
+            </div>
             <div class="chart-container">
                 <canvas id="valueChart"></canvas>
             </div>
@@ -451,6 +496,17 @@
         let activeCardDeck = null;
         let vendors = [];
         let vendor = localStorage.getItem('vendor') || 'tcgplayer';
+
+        function commanderTopIndex(deckName, imageCount) {
+            const saved = Number(localStorage.getItem('commanderTop:' + deckName));
+            return Number.isInteger(saved) && saved > 0 && saved < imageCount ? saved : 0;
+        }
+
+        function swapCommanderTop(deckName) {
+            const current = Number(localStorage.getItem('commanderTop:' + deckName)) || 0;
+            localStorage.setItem('commanderTop:' + deckName, current === 0 ? '1' : '0');
+            refreshCards();
+        }
 
         function onVendorChange() {
             vendor = document.getElementById('vendorSelect').value;
@@ -794,14 +850,31 @@
                     const imgRow = document.createElement('div');
                     imgRow.className = 'deck-image-row';
 
-                    images.forEach(src => {
+                    const topIndex = commanderTopIndex(name, images.length);
+                    const orderedImages = images.slice();
+                    if (orderedImages.length > 1 && topIndex === 1) {
+                        [orderedImages[0], orderedImages[1]] = [orderedImages[1], orderedImages[0]];
+                    }
+                    orderedImages.forEach((src, index) => {
                         const img = document.createElement('img');
                         img.src = src;
-                        img.alt = name;
+                        img.alt = name + ' commander ' + (index + 1);
                         imgRow.appendChild(img);
                     });
 
                     card.appendChild(imgRow);
+                    if (images.length > 1) {
+                        const swapButton = document.createElement('button');
+                        swapButton.type = 'button';
+                        swapButton.className = 'commander-swap-btn';
+                        swapButton.textContent = '⇄ Swap top commander';
+                        swapButton.title = 'Switch which partner commander is displayed in front. Your choice is remembered on this device.';
+                        swapButton.addEventListener('click', (event) => {
+                            event.stopPropagation();
+                            swapCommanderTop(name);
+                        });
+                        card.appendChild(swapButton);
+                    }
                 }
 
                 const nameDiv = document.createElement('div');
@@ -1017,19 +1090,43 @@
                         label: name,
                         data: allHistory.map(h => h.prices[name] ?? null),
                         borderColor: color,
-                        backgroundColor: color + '20',
-                        tension: 0.15,
+                        backgroundColor: (context) => {
+                            const chartArea = context.chart.chartArea;
+                            if (!chartArea) return color + '20';
+                            const gradient = context.chart.ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                            gradient.addColorStop(0, color + '45');
+                            gradient.addColorStop(1, color + '00');
+                            return gradient;
+                        },
+                        fill: true,
+                        tension: 0.34,
+                        cubicInterpolationMode: 'monotone',
                         spanGaps: true,
-                        pointRadius: 2,
+                        pointRadius: 0,
                         pointHoverRadius: 5,
-                        borderWidth: 2
+                        pointHitRadius: 14,
+                        pointHoverBorderWidth: 2,
+                        borderWidth: 2.6
                     };
                 });
 
             if (chart) chart.destroy();
 
+            document.getElementById('chartMeta').textContent = dates.length + ' snapshots · ' + deckNames.length + ' decks';
             const ctx = document.getElementById('valueChart').getContext('2d');
             chart = new Chart(ctx, {
+                plugins: [{
+                    id: 'deckLineGlow',
+                    beforeDatasetDraw(chartInstance, args) {
+                        const context = chartInstance.ctx;
+                        const dataset = chartInstance.data.datasets[args.index];
+                        context.save();
+                        context.shadowColor = dataset?.borderColor || 'rgba(56,189,248,.35)';
+                        context.shadowBlur = 12;
+                        context.shadowOffsetY = 0;
+                    },
+                    afterDatasetDraw(chartInstance) { chartInstance.ctx.restore(); }
+                }],
                 type: 'line',
                 data: { labels: dates, datasets },
                 options: {
@@ -1049,12 +1146,15 @@
                     plugins: {
                         legend: { display: false },
                         tooltip: {
-                            backgroundColor: '#0b1220',
-                            borderColor: '#334155',
+                            backgroundColor: 'rgba(7, 15, 28, .96)',
+                            borderColor: '#3b526f',
                             borderWidth: 1,
-                            padding: 12,
+                            cornerRadius: 10,
+                            padding: 13,
+                            displayColors: true,
                             titleColor: '#e2e8f0',
-                            bodyColor: '#e2e8f0',
+                            titleFont: { weight: '600' },
+                            bodyColor: '#cbd5e1',
                             itemSort: (a, b) => (b.parsed.y || 0) - (a.parsed.y || 0),
                             callbacks: {
                                 label: ctx => {
@@ -1066,12 +1166,24 @@
                     },
                     scales: {
                         y: {
-                            ticks: { color: '#64748b', callback: v => '$' + v },
-                            grid: { color: '#1e293b' }
+                            border: { display: false },
+                            ticks: { color: '#8192aa', padding: 10, callback: v => '
+                }
+            });
+        }
+
+        loadUser();
+        loadVendors().then(loadData);
+    </script>
+</body>
+</html>
+ + Number(v).toLocaleString('en-US') },
+                            grid: { color: 'rgba(100, 116, 139, .16)', drawTicks: false }
                         },
                         x: {
-                            ticks: { color: '#64748b', maxRotation: 45, autoSkipPadding: 20 },
-                            grid: { color: '#1e293b' }
+                            border: { display: false },
+                            ticks: { color: '#8192aa', padding: 9, maxRotation: 0, autoSkip: true, maxTicksLimit: 9, callback: value => String(dates[value] ?? '').slice(5) },
+                            grid: { color: 'rgba(100, 116, 139, .10)', drawTicks: false }
                         }
                     }
                 }
