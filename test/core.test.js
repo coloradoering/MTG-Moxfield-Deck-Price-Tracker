@@ -157,3 +157,21 @@ test('commander image lookup includes every commander on a nested board', async 
   assert.ok(images[0].includes('first-id'));
   assert.ok(images[1].includes('second-id'));
 });
+
+
+test('deck total reconciles to rounded included card line totals', () => {
+  const deck = {
+    mainboard: {
+      a: { quantity: 1, card: { prices: { usd: 1.235 } } },
+      b: { quantity: 1, card: { prices: { usd: 2.235 } } }
+    },
+    sideboard: {
+      outside: { quantity: 1, card: { prices: { usd: 99 } } }
+    }
+  };
+  const rows = api.deckCardDetails(deck).filter((row) =>
+    ['mainboard', 'commanders', 'signatureSpells'].includes(row.board)
+  );
+  const rowTotal = rows.reduce((sum, row) => sum + (api.priceCardRow(row, 'tcgplayer').lineTotal || 0), 0);
+  assert.equal(api.deckValue(deck, 'tcgplayer'), rowTotal);
+});
