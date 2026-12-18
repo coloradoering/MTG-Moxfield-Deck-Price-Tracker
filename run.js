@@ -150,6 +150,7 @@ function localTimestamp(d = new Date()) {
     deckIds: {},
     formats: {},
     vendors: {},
+    cards: {},
     missing: {},
   };
 
@@ -163,6 +164,7 @@ function localTimestamp(d = new Date()) {
       const values = api.allVendorValues(deck);
       runData.vendors[d.name] = values;
       runData.prices[d.name] = values[vendor];
+      runData.cards[d.name] = api.deckCardDetails(deck);
 
       runData.deckIds[d.name] = d.publicId;
       runData.formats[d.name] = d.format;
@@ -170,7 +172,7 @@ function localTimestamp(d = new Date()) {
       const images = await api.commanderImages(page, deck);
       if (images.length > 0) runData.images[d.name] = images;
 
-      const cardCount = Object.keys(deck.mainboard || {}).length;
+      const cardCount = api.boardEntries(deck, 'mainboard').length;
       console.log(
         `  ${d.name.slice(0, 40).padEnd(40)} $${values[vendor].toFixed(2).padStart(9)}` +
           `  (${cardCount} cards, ${images.length} img)`
