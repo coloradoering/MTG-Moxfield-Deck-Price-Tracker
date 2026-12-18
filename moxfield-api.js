@@ -254,6 +254,7 @@ function deckCardDetails(deck) {
       const finish = finishForEntry(entry);
       rows.push({
         name: card.name || entry.name || 'Unknown card',
+        displayName: card.flavor_name || card.flavorName || card.name || entry.name || 'Unknown card',
         quantity: Number.isFinite(Number(entry.quantity)) && Number(entry.quantity) > 0 ? Number(entry.quantity) : 1,
         board: board.name,
         set: card.set || card.setCode || '',
