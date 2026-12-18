@@ -774,8 +774,11 @@
             const tbody = document.createElement('tbody');
             for (const row of displayRows) {
                 const tr = document.createElement('tr');
+                const displayName = row.flavorName
+                    ? row.flavorName + ' (' + row.name + ')'
+                    : row.name;
                 const values = [
-                    row.name,
+                    displayName,
                     '×' + row.quantity,
                     row.lineTotal == null ? 'No price' : '$' + Number(row.lineTotal).toFixed(2),
                     row.change == null ? '—' : (row.change >= 0 ? '+' : '−') + '$' + Math.abs(row.change).toFixed(2)
