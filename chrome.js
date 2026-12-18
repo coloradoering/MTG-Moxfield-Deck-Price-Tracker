@@ -1,3 +1,5 @@
+require('./env');
+
 /**
  * Chrome availability check for the scraper.
  *
