@@ -213,3 +213,53 @@ test('deck total reconciles to rounded included card line totals', () => {
   const rowTotal = rows.reduce((sum, row) => sum + (api.priceCardRow(row, 'tcgplayer').lineTotal || 0), 0);
   assert.equal(api.deckValue(deck, 'tcgplayer'), rowTotal);
 });
+
+
+test('nested selected printings override flattened base-printing board data', () => {
+  const deck = {
+    mainboard: {
+      slot: {
+        quantity: 1,
+        finish: 'nonFoil',
+        card: {
+          id: 'base-print-id',
+          name: 'Alternate Art Card',
+          set: 'old',
+          cn: '1',
+          tcgplayer_id: 111,
+          prices: { usd: 1.25 }
+        }
+      }
+    },
+    boards: {
+      mainboard: {
+        cards: {
+          slot: {
+            quantity: 1,
+            finish: 'nonFoil',
+            card: {
+              id: 'selected-print-id',
+              uniqueCardId: 'deck-slot-id',
+              scryfall_id: 'selected-scryfall-id',
+              name: 'Alternate Art Card',
+              set: 'new',
+              set_name: 'New Set',
+              cn: '99',
+              tcgplayer_id: 999,
+              prices: { usd: 8.75 }
+            }
+          }
+        }
+      }
+    }
+  };
+
+  const [row] = api.deckCardDetails(deck);
+  assert.equal(row.moxfieldCardId, 'selected-print-id');
+  assert.equal(row.uniqueCardId, 'deck-slot-id');
+  assert.equal(row.scryfallId, 'selected-scryfall-id');
+  assert.equal(row.tcgplayerId, 999);
+  assert.equal(row.set, 'new');
+  assert.equal(row.collectorNumber, '99');
+  assert.equal(api.priceCardRow(row, 'tcgplayer').lineTotal, 8.75);
+});
