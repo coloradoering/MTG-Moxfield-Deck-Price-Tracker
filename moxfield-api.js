@@ -309,10 +309,10 @@ async function hydrateMissingTcgplayerPrices(deck, { fetchImpl = globalThis.fetc
   let hydrated = 0;
   let unavailable = 0;
   for (const item of candidates) {
-    let prices = scryfallPriceCache.get(item.id);
+    let prices = scryfallPriceCache.get(item.cacheKey);
     if (prices === undefined) {
       try {
-        const response = await fetchImpl(`https://api.scryfall.com/cards/${encodeURIComponent(item.id)}`, {
+        const response = await fetchImpl(`https://api.scryfall.com${item.path}`, {
           headers: { 'User-Agent': 'MTG-Moxfield-Deck-Price-Tracker/1.0', Accept: 'application/json' },
         });
         if (!response.ok) throw new Error(`Scryfall returned HTTP ${response.status}`);
@@ -321,7 +321,7 @@ async function hydrateMissingTcgplayerPrices(deck, { fetchImpl = globalThis.fetc
       } catch {
         prices = null;
       }
-      scryfallPriceCache.set(item.id, prices);
+      scryfallPriceCache.set(item.cacheKey, prices);
       // Stay comfortably below Scryfall's published request-rate guidance.
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
