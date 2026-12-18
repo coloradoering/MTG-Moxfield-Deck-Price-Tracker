@@ -158,13 +158,6 @@ function localTimestamp(d = new Date()) {
     try {
       const deck = await api.fetchDeck(page, d.publicId);
 
-      // Repair missing TCGplayer finish prices from the exact Scryfall
-      // printing before computing any vendor totals. Moxfield's own prices win.
-      const fallback = await api.hydrateMissingTcgplayerPrices(deck);
-      if (fallback.hydrated > 0) {
-        console.log(`    Filled ${fallback.hydrated} missing TCGplayer finish price(s) from exact printings.`);
-      }
-
       // Every vendor's total is stored, so switching the dropdown later is a
       // read rather than a re-scrape. `prices` holds the chosen one, which is
       // what the dashboard uses by default.
