@@ -497,14 +497,19 @@
         let vendors = [];
         let vendor = localStorage.getItem('vendor') || 'tcgplayer';
 
-        function commanderTopIndex(deckName, imageCount) {
-            const saved = Number(localStorage.getItem('commanderTop:' + deckName));
+        function commanderPreferenceKey(deckName, user) {
+            const owner = String(user || document.getElementById('usernameInput').value || '').trim().toLowerCase();
+            return 'commanderTop:' + owner + ':' + deckName;
+        }
+
+        function commanderTopIndex(preferenceKey, imageCount) {
+            const saved = Number(localStorage.getItem(preferenceKey));
             return Number.isInteger(saved) && saved > 0 && saved < imageCount ? saved : 0;
         }
 
-        function swapCommanderTop(deckName) {
-            const current = Number(localStorage.getItem('commanderTop:' + deckName)) || 0;
-            localStorage.setItem('commanderTop:' + deckName, current === 0 ? '1' : '0');
+        function swapCommanderTop(preferenceKey) {
+            const current = Number(localStorage.getItem(preferenceKey)) || 0;
+            localStorage.setItem(preferenceKey, current === 0 ? '1' : '0');
             refreshCards();
         }
 
@@ -850,7 +855,8 @@
                     const imgRow = document.createElement('div');
                     imgRow.className = 'deck-image-row';
 
-                    const topIndex = commanderTopIndex(name, images.length);
+                    const preferenceKey = commanderPreferenceKey(name, deckInfo?.user);
+                    const topIndex = commanderTopIndex(preferenceKey, images.length);
                     const orderedImages = images.slice();
                     if (orderedImages.length > 1 && topIndex === 1) {
                         [orderedImages[0], orderedImages[1]] = [orderedImages[1], orderedImages[0]];
@@ -871,7 +877,7 @@
                         swapButton.title = 'Switch which partner commander is displayed in front. Your choice is remembered on this device.';
                         swapButton.addEventListener('click', (event) => {
                             event.stopPropagation();
-                            swapCommanderTop(name);
+                            swapCommanderTop(preferenceKey);
                         });
                         card.appendChild(swapButton);
                     }
@@ -1172,7 +1178,7 @@
                         },
                         x: {
                             border: { display: false },
-                            ticks: { color: '#8192aa', padding: 9, maxRotation: 0, autoSkip: true, maxTicksLimit: 9, callback: value => String(dates[value] ?? '').slice(5) },
+                            ticks: { color: '#8192aa', padding: 9, maxRotation: 0, autoSkip: true, maxTicksLimit: 9, callback: value => String(dates[value] ?? '').slice(5, 10) },
                             grid: { color: 'rgba(100, 116, 139, .10)', drawTicks: false }
                         }
                     }
