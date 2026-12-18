@@ -259,6 +259,40 @@
         .card-price-table th { color: #94a3b8; position: sticky; top: -16px; background: #131c2e; }
         .card-price-table td:last-child, .card-price-table th:last-child { text-align: right; white-space: nowrap; }
         .card-price-table .muted { color: #64748b; }
+        .card-price-table tr.foil-row td {
+            background: linear-gradient(
+                112deg,
+                rgba(125, 211, 252, 0.10) 0%,
+                rgba(216, 180, 254, 0.16) 22%,
+                rgba(255, 255, 255, 0.08) 38%,
+                rgba(110, 231, 183, 0.13) 54%,
+                rgba(251, 191, 36, 0.10) 72%,
+                rgba(125, 211, 252, 0.10) 100%
+            );
+            background-size: 240% 100%;
+            animation: foil-sheen 5s linear infinite;
+            border-bottom-color: rgba(186, 230, 253, 0.28);
+        }
+        .card-price-table tr.foil-row td:first-child {
+            box-shadow: inset 3px 0 0 rgba(186, 230, 253, 0.72);
+        }
+        .foil-mark {
+            display: inline-block;
+            margin-left: 6px;
+            color: #c4b5fd;
+            font-size: 0.68em;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-shadow: 0 0 8px rgba(196, 181, 253, 0.7);
+            white-space: nowrap;
+        }
+        @keyframes foil-sheen {
+            from { background-position: 100% 0; }
+            to { background-position: -140% 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .card-price-table tr.foil-row td { animation: none; }
+        }
         .card-modal-total { font-weight: 700; color: #e2e8f0; }
         .modal-body iframe {
             width: 100%;
@@ -774,6 +808,8 @@
             const tbody = document.createElement('tbody');
             for (const row of displayRows) {
                 const tr = document.createElement('tr');
+                const isFoil = String(row.finish || '').toLowerCase() === 'foil';
+                if (isFoil) tr.classList.add('foil-row');
                 const displayName = row.displayName || row.name;
                 const values = [
                     displayName,
@@ -784,6 +820,12 @@
                 values.forEach((value, index) => {
                     const td = document.createElement('td');
                     td.textContent = value;
+                    if (index === 0 && isFoil) {
+                        const foilMark = document.createElement('span');
+                        foilMark.className = 'foil-mark';
+                        foilMark.textContent = '✧ FOIL';
+                        td.appendChild(foilMark);
+                    }
                     if (index === 2 && row.lineTotal == null) td.className = 'muted';
                     if (index === 3 && row.change != null) td.className = row.change >= 0 ? 'positive' : 'negative';
                     tr.appendChild(td);
