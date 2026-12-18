@@ -200,7 +200,10 @@ function localTimestamp(d = new Date()) {
     await client.connect();
     const db = client.db(DB_NAME);
 
-    const sync = await registry.syncDecks(db, opts.user, selected);
+    // Keep the registry aligned with the full profile. Pricing may be limited to
+    // Commander unless --all-formats is supplied, but that must not deactivate
+    // the user's other-format decks in the dashboard's source of truth.
+    const sync = await registry.syncDecks(db, opts.user, decks);
     console.log(
       `Registry: ${sync.total} tracked ` +
         `(${sync.added} new, ${sync.updated} changed, ${sync.deactivated} deactivated).`
