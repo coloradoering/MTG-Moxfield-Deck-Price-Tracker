@@ -737,9 +737,12 @@
             const body = document.getElementById('cardPricesBody');
             body.innerHTML = '';
 
+            const includedBoards = new Set(['mainboard', 'commanders', 'signatureSpells']);
+            const includedRows = rows.filter(row => includedBoards.has(row.board));
+            const includedPreviousRows = previousRows.filter(row => includedBoards.has(row.board));
             const cardKey = (row) => [row.board, row.name, row.set, row.collectorNumber, row.finish].join('|');
-            const previousByKey = new Map(previousRows.map(row => [cardKey(row), row]));
-            const displayRows = rows.map(row => {
+            const previousByKey = new Map(includedPreviousRows.map(row => [cardKey(row), row]));
+            const displayRows = includedRows.map(row => {
                 const previousRow = previousByKey.get(cardKey(row));
                 const currentPrice = row.lineTotal == null ? null : Number(row.lineTotal);
                 const previousPrice = previousRow?.lineTotal == null ? null : Number(previousRow.lineTotal);
@@ -755,14 +758,14 @@
                 return (a.name || '').localeCompare(b.name || '');
             });
 
-            const pricedTotal = rows.reduce((sum, row) => {
+            const pricedTotal = includedRows.reduce((sum, row) => {
                 const amount = Number(row.lineTotal);
                 return sum + (row.lineTotal != null && Number.isFinite(amount) ? amount : 0);
             }, 0);
-            const missing = rows.filter(row => row.lineTotal == null).length;
+            const missing = includedRows.filter(row => row.lineTotal == null).length;
             const summary = document.createElement('div');
             summary.className = 'card-modal-summary';
-            summary.textContent = rows.length + ' card entries · ' + missing + ' missing prices · changes compare with previous scrape';
+            summary.textContent = includedRows.length + ' priced-board card entries · ' + missing + ' missing prices · changes compare with previous scrape';
             body.appendChild(summary);
 
             const table = document.createElement('table');
