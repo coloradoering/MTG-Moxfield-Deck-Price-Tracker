@@ -245,6 +245,8 @@ Known rough edges:
 - Verified on Chrome 155 / Node 22. Puppeteer 22 bundles Chrome 127, which is untested against Moxfield's current Cloudflare config.
 
 
-### Price parity with Moxfield
+### Price behavior
 
 Card rows use Moxfield's vendor price fields: a finish-specific value is preferred when present, and the base vendor value is used when Moxfield has no separate price for that finish. The row's foil/etched/glossy finish remains recorded independently from the selected price field. This matches the deck page behavior observed for foil El Dorado Sarcophagus, which displays the base TCGplayer value of $12.33 when no foil value is supplied.
+
+**Commanders are always included in this tracker’s deck totals**, even when Moxfield's `includeCommandersInPrice` setting is false. This is intentional: the tracker values the full deck including its commander. Signature spells continue to follow Moxfield's inclusion setting.
