@@ -252,6 +252,39 @@ app.get('/api/latest', async (req, res) => {
   }
 });
 
+/**
+ * Read-only view of the latest stored source data for one deck.
+ * Includes printing IDs, raw vendor prices, selected finish/price field,
+ * and calculated unit/line prices for diagnosing mismatches.
+ */
+app.get('/api/diagnostics/latest', async (req, res) => {
+  try {
+    const deckName = String(req.query.deck || '').trim();
+    if (!deckName) return res.status(400).json({ error: 'Pass a deck name in the deck query parameter.' });
+    const vendor = api.resolveVendor(req.query.vendor);
+    const tracked = req.query.user || (await withDb(currentUser));
+    const snapshot = await withDb((db) =>
+      db.collection('price_logs').findOne(tracked ? { user: tracked } : {}, { sort: { date: -1 } })
+    );
+    if (!snapshot) return res.status(404).json({ error: 'No price snapshot is available.' });
+    const storedRows = snapshot.cards?.[deckName];
+    if (!Array.isArray(storedRows)) {
+      return res.status(404).json({ error: `Deck "${deckName}" was not found in the latest snapshot.` });
+    }
+    res.json({
+      date: snapshot.date,
+      user: snapshot.user,
+      deck: deckName,
+      vendor,
+      storedDeckTotal: pricesForVendor(snapshot, vendor)[deckName] ?? null,
+      rows: storedRows.map((row) => api.priceCardRow(row, vendor)),
+      note: 'Printing identifiers are populated by snapshots scraped after this diagnostic update. Run a fresh scrape to capture them.',
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 app.get('/api/vendors', (req, res) => {
   res.json({
     default: api.DEFAULT_VENDOR,
