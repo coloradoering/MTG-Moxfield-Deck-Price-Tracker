@@ -102,19 +102,46 @@
         .deck-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-            gap: 16px;
+            gap: 18px;
+            perspective: 1400px;
         }
         .deck-card {
-            background: #131c2e;
+            --tilt-x: 0deg;
+            --tilt-y: 0deg;
+            --glow-x: 50%;
+            --glow-y: 50%;
+            background: linear-gradient(145deg, #17243a 0%, #111a2b 58%, #0f1727 100%);
             padding: 12px;
-            border-radius: 10px;
-            border: 1px solid #1e293b;
+            border-radius: 12px;
+            border: 1px solid #26364e;
             cursor: pointer;
-            transition: all 0.15s;
             position: relative;
             overflow: visible;
+            transform: perspective(1000px) rotateX(var(--tilt-y)) rotateY(var(--tilt-x)) translateZ(0);
+            transform-style: preserve-3d;
+            will-change: transform;
+            transition: transform 160ms ease-out, border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
         }
-        .deck-card:hover { border-color: #334155; background: #172236; }
+        .deck-card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 2;
+            background: radial-gradient(circle at var(--glow-x) var(--glow-y),
+                rgba(125, 211, 252, 0.22), rgba(167, 139, 250, 0.09) 28%, transparent 66%);
+            transition: opacity 180ms ease;
+        }
+        .deck-card:hover {
+            border-color: rgba(125, 211, 252, 0.62);
+            background: linear-gradient(145deg, #1b2b45 0%, #142137 58%, #111d31 100%);
+            box-shadow: 0 18px 38px rgba(0, 0, 0, 0.42), 0 0 24px rgba(56, 189, 248, 0.10);
+        }
+        .deck-card:hover::after { opacity: 1; }
+        .deck-card > * { position: relative; z-index: 3; }
         .deck-card.hidden-deck { opacity: 0.35; }
         .deck-card::before {
             content: '';
@@ -123,6 +150,7 @@
             width: 3px;
             background: var(--deck-color);
             z-index: 5;
+            border-radius: 12px 0 0 12px;
         }
 
         .deck-image-row {
@@ -659,6 +687,24 @@
                 card.className = 'deck-card' + (isHidden ? ' hidden-deck' : '');
                 card.style.setProperty('--deck-color', color);
                 card.addEventListener('click', () => toggleDeck(name));
+                card.addEventListener('pointermove', (event) => {
+                    if (event.pointerType !== 'mouse') return;
+                    const rect = card.getBoundingClientRect();
+                    const x = (event.clientX - rect.left) / rect.width;
+                    const y = (event.clientY - rect.top) / rect.height;
+                    const rotateY = (x - 0.5) * 12;
+                    const rotateX = (0.5 - y) * 10;
+                    card.style.setProperty('--tilt-x', `${rotateY.toFixed(2)}deg`);
+                    card.style.setProperty('--tilt-y', `${rotateX.toFixed(2)}deg`);
+                    card.style.setProperty('--glow-x', `${(x * 100).toFixed(1)}%`);
+                    card.style.setProperty('--glow-y', `${(y * 100).toFixed(1)}%`);
+                });
+                card.addEventListener('pointerleave', () => {
+                    card.style.setProperty('--tilt-x', '0deg');
+                    card.style.setProperty('--tilt-y', '0deg');
+                    card.style.setProperty('--glow-x', '50%');
+                    card.style.setProperty('--glow-y', '50%');
+                });
 
                 if (deckInfo && deckInfo.image) {
                     const images = Array.isArray(deckInfo.image) ? deckInfo.image : [deckInfo.image];
