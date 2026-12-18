@@ -26,14 +26,29 @@ app.use(
   })
 );
 
-async function withDb(fn) {
-  const client = new MongoClient(MONGO_URL);
-  try {
-    await client.connect();
-    return await fn(client.db(DB_NAME));
-  } finally {
-    await client.close();
+// Reuse one MongoDB connection pool for the lifetime of the server. Creating
+// and closing a client for every dashboard request adds latency and can exhaust
+// MongoDB connection limits when the UI loads history and decks concurrently.
+let mongoClient;
+let mongoConnectPromise;
+
+async function getDb() {
+  if (!mongoClient) mongoClient = new MongoClient(MONGO_URL, {
+    serverSelectionTimeoutMS: 10000,
+    maxPoolSize: 10,
+  });
+  if (!mongoConnectPromise) {
+    mongoConnectPromise = mongoClient.connect().catch((err) => {
+      mongoConnectPromise = null;
+      throw err;
+    });
   }
+  await mongoConnectPromise;
+  return mongoClient.db(DB_NAME);
+}
+
+async function withDb(fn) {
+  return fn(await getDb());
 }
 
 /** Snapshots may predate the `vendor` field; those were scraped as Card Kingdom. */
@@ -333,8 +348,10 @@ app.get('/api/chrome', async (req, res) => {
 
 app.post('/api/scrub', async (req, res) => {
   const { date } = req.body || {};
-  if (!date || !/^\d{4}-\d{2}-\d{2}/.test(date)) {
-    return res.status(400).json({ error: 'Invalid date. Use YYYY-MM-DD.' });
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      Number.isNaN(Date.parse(`${date}T00:00:00Z`)) ||
+      new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) {
+    return res.status(400).json({ error: 'Invalid date. Use a real calendar date in YYYY-MM-DD format.' });
   }
   try {
     const result = await withDb((db) =>
@@ -387,6 +404,22 @@ async function runScrape(onProgress) {
   });
 }
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`📊 Dashboard running at http://localhost:${PORT}`);
 });
+
+// Close the shared pool cleanly when the process is stopped.
+async function shutdown(signal) {
+  console.log(`\\n${signal} received; closing server...`);
+  server.close(async () => {
+    try {
+      if (mongoClient) await mongoClient.close();
+    } finally {
+      process.exit(0);
+    }
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+
+process.once('SIGINT', () => shutdown('SIGINT'));
+process.once('SIGTERM', () => shutdown('SIGTERM'));
