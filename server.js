@@ -73,8 +73,16 @@ function pricesForVendor(snapshot, vendor) {
     }
     return out;
   }
-  const snapVendor = snapshot.vendor || LEGACY_VENDOR;
-  return snapVendor === vendor ? snapshot.prices || {} : {};
+
+  // Older snapshots have no vendor field or vendor-specific breakdown.
+  // Include their historical prices rather than assuming Card Kingdom.
+  if (!snapshot.vendor) {
+    return snapshot.prices || {};
+  }
+
+  return snapshot.vendor === vendor
+    ? snapshot.prices || {}
+    : {};
 }
 
 /** Reprice stored card rows for the selected vendor without re-scraping. */
@@ -203,33 +211,77 @@ app.post('/api/user', async (req, res) => {
 
 // ---------------------------------------------------------------- dashboard data
 
+
 app.get('/api/history', async (req, res) => {
   try {
     const vendor = api.resolveVendor(req.query.vendor);
-    // Snapshots are per-user. Without this filter every tracked user's history is
-    // merged into one chart, and decks owned by two people blend into a single line.
     const tracked = req.query.user || (await withDb(currentUser));
+
+    // Older historical snapshots were saved without a user field.
+    // Include those alongside the explicitly assigned user's snapshots.
     const history = await withDb((db) =>
-      db
-        .collection('price_logs')
-        .find(tracked ? { user: tracked } : {})
+      db.collection('price_logs')
+        .find({
+          $or: [
+            { user: tracked },
+            { user: null }
+          ]
+        })
         .sort({ date: 1 })
         .toArray()
     );
+
+    // Normalize legacy deck names so older spellings map to the
+    // current deck names used by the latest snapshot and dashboard.
+    const normalizeDeckName = (name) =>
+      String(name)
+        .normalize('NFKC')
+        .replace(/\u034e/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+
+    const latest = [...history].reverse().find(
+      snap => snap.user === tracked
+    ) || history[history.length - 1];
+
+    const canonicalNames = Object.keys(
+      pricesForVendor(latest || {}, vendor)
+    );
+
+    const canonicalByNormalized = new Map(
+      canonicalNames.map(name => [normalizeDeckName(name), name])
+    );
+
     res.json(
-      history.map((snap, index) => ({
-        date: snap.date,
-        user: snap.user,
-        vendor,
-        prices: pricesForVendor(snap, vendor),
-        images: snap.images || {},
-        cards: index >= history.length - 2 ? cardsForVendor(snap, vendor) : undefined,
-      }))
+      history.map((snap, index) => {
+        const originalPrices = pricesForVendor(snap, vendor);
+        const prices = {};
+
+        for (const [name, value] of Object.entries(originalPrices)) {
+          const canonical =
+            canonicalByNormalized.get(normalizeDeckName(name)) || name;
+
+          prices[canonical] = value;
+        }
+
+        return {
+          date: snap.date,
+          user: snap.user || tracked,
+          vendor,
+          prices,
+          images: snap.images || {},
+          cards: index >= history.length - 2
+            ? cardsForVendor(snap, vendor)
+            : undefined,
+        };
+      })
     );
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    res.status(500).json({ error: err.message });
   }
 });
+
 
 app.get('/api/latest', async (req, res) => {
   try {
